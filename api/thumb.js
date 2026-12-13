@@ -37,7 +37,8 @@ export default async function handler(req, res) {
     const row = await fetchRow(env.notion, id);
 
     // Only published cards from our own database
-    if (row.databaseId !== databaseId || !row.published || !row.url) {
+    // (never private _archive rows: screenshots go in a public repo)
+    if (row.databaseId !== databaseId || !row.published || row.archived || !row.url) {
       return fail(res, 404, "Not found");
     }
 

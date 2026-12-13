@@ -106,6 +106,16 @@
           </label>
         </div>
 
+        <!-- Archive mode: title and link, both optional -->
+        <label class="field" data-only="archive">
+          <span>Title</span>
+          <input id="archive-title" type="text" maxlength="200" autocomplete="off" />
+        </label>
+        <label class="field" data-only="archive">
+          <span>URL</span>
+          <input id="archive-url" type="url" inputmode="url" maxlength="1000" autocomplete="off" />
+        </label>
+
         <label class="field" data-only="website">
           <span>Website URL *</span>
           <input name="url" type="url" placeholder="https://example.com" maxlength="500" />
@@ -169,6 +179,32 @@
         <div class="dialog-actions">
           <button type="button" class="btn btn-ghost" id="submit-another">Add another</button>
           <button type="button" class="btn btn-primary" data-close>Done</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- ============ PIN PAD (locked folders, e.g. _archive) ============ -->
+    <dialog class="pin" id="pin-dialog" aria-labelledby="pin-title">
+      <button class="icon-btn pin-close" data-close aria-label="Close"><i data-feather="x"></i></button>
+      <div class="pin-body">
+        <h2 class="pin-title" id="pin-title" tabindex="-1">Enter your PIN</h2>
+        <p class="pin-text" id="pin-text">Use your 6-digit PIN to open this folder.</p>
+        <div class="pin-dots" id="pin-dots" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="pin-keys" id="pin-keys">
+          <button type="button" data-key="1">1</button>
+          <button type="button" data-key="2">2</button>
+          <button type="button" data-key="3">3</button>
+          <button type="button" data-key="4">4</button>
+          <button type="button" data-key="5">5</button>
+          <button type="button" data-key="6">6</button>
+          <button type="button" data-key="7">7</button>
+          <button type="button" data-key="8">8</button>
+          <button type="button" data-key="9">9</button>
+          <span></span>
+          <button type="button" data-key="0">0</button>
+          <button type="button" class="pin-delete" data-key="delete" aria-label="Delete"><i data-feather="delete"></i></button>
         </div>
       </div>
     </dialog>

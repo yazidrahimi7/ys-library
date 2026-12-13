@@ -9,6 +9,8 @@
   - `id` is used in the page address (#web). Keep it short, lowercase,
     no spaces.
   - `open: true` shows a group expanded when the page loads.
+  - `locked: true` makes a private folder: double-click to open, then enter
+    the 6-digit PIN (see api/archive.js). Its cards show as a list.
   - `layout: "gallery"` shows the category as an image gallery (masonry)
     instead of website cards, and its Submit button becomes an Upload
     button (see api/upload.js — only you can upload, with your password).
@@ -77,7 +79,10 @@ window.LIBRARY_CONFIG = {
     },
     {
       name: "Others",
-      categories: [{ id: "others", name: "Others" }],
+      categories: [
+        { id: "others", name: "Others" },
+        { id: "archive", name: "_archive", locked: true },
+      ],
     },
   ],
 };

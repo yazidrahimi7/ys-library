@@ -110,6 +110,9 @@ a { color: inherit; }
 .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .nav-all { margin-bottom: 8px; }
+/* Locked folder (_archive): small lock icon; one click only "selects" it */
+.nav-locked .nav-lock { width: 14px; height: 14px; color: var(--text-2); }
+.nav-locked.is-selected { background: var(--hover); box-shadow: inset 0 0 0 1px var(--border); }
 /* Group headers (Inspiration, Design…) stay in the sans font */
 .nav-group > .nav-item { font-family: var(--font); font-size: 14px; line-height: 17.5px; letter-spacing: -0.6px; }
 .nav-sub { padding-left: 24px; }
@@ -360,6 +363,7 @@ a { color: inherit; }
   background: var(--surface);
 }
 .link-icon .card-favicon { width: 24px; height: 24px; }
+.link-icon .feather { width: 20px; height: 20px; color: var(--text-2); }   /* archive rows without a link */
 
 .link-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .link-title {
@@ -585,6 +589,77 @@ div.shot-img { height: 240px; background: var(--mid); }
 .image-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .image-pick img { max-width: 100%; max-height: 260px; border-radius: 4px; }
 .image-pick-hint { display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+
+/* ============================================================
+   PIN PAD — locked folders (_archive)
+   ============================================================ */
+.pin {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.pin::backdrop { background: rgba(8, 8, 8, 0.97); }
+.pin[open] { display: flex; align-items: center; justify-content: center; }
+.pin-close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); width: 44px; height: 44px; }
+
+.pin-body { display: flex; flex-direction: column; align-items: center; padding: 24px; text-align: center; }
+.pin-title { margin: 0; font-size: 30px; font-weight: 700; line-height: 36px; letter-spacing: -0.6px; }
+.pin-title:focus { outline: none; }
+.pin-text { margin: 10px 0 0; min-height: 24px; color: var(--text-2); }
+.pin-text.is-error { color: var(--danger); }
+
+.pin-dots { display: flex; gap: 12px; margin: 32px 0 40px; }
+.pin-dots span {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
+}
+.pin-dots span.is-filled { background: var(--text); border-color: var(--text); transform: scale(1.1); }
+.pin.is-checking .pin-dots span { animation: pin-pulse 900ms ease-in-out infinite; }
+.pin-dots.is-wrong { animation: pin-shake 400ms ease; }
+@keyframes pin-pulse { 50% { opacity: 0.35; } }
+@keyframes pin-shake {
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+
+.pin-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 16px 48px; }
+.pin-keys button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid #2a2a2a;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color 120ms ease, transform 120ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.pin-keys button:hover { background: var(--mid); }
+.pin-keys button:active { transform: scale(0.94); background: #2c2c2c; }
+.pin-keys button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pin-keys .pin-delete { border-color: transparent; background: transparent; color: var(--text-2); }
+.pin-keys .pin-delete:hover { background: transparent; color: var(--text); }
+.pin-delete .feather { width: 24px; height: 24px; }
+
+@media (max-width: 767px) {
+  .pin-keys { gap: 16px 36px; }
+  .pin-title { font-size: 26px; line-height: 32px; }
+}
 
 /* ============================================================
    IMAGE VIEWER (gallery)

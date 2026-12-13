@@ -37,6 +37,7 @@ Submit form says it only works on the live site.
 | `api/quota.js` | Screenshot quota for the Submit form's note (`/api/quota`) | — |
 | `api/recapture.js` | Daily catch-up for cards still missing an image | time budget |
 | `api/upload.js` | Your image uploads to the Screenshots gallery (`/api/upload`) | gallery tag (`GALLERY_TYPE`) |
+| `api/archive.js` | The private `_archive` folder, behind a 6-digit PIN (`/api/archive`) | length limits (`LIMITS`) |
 | `scripts/sync-notion.mjs` | Saves Notion cards to `data/cms.json` (`npm run sync`) | — |
 | `data/cms.json` | Saved copy of the Notion cards, used locally and as backup | don't edit by hand |
 
@@ -107,6 +108,7 @@ with access to **only** `ys-library-assets` and **Contents: Read and write**. In
 - `GITHUB_ASSETS_REPO` = `yazidrahimi7/ys-library-assets`
 - `CRON_SECRET` = any long random text (protects the daily catch-up run)
 - `UPLOAD_PASSWORD` = your upload password (for uploading to the Screenshots gallery)
+- `ARCHIVE_PIN` = your 6-digit PIN for the private `_archive` folder
 
 ## Screenshots gallery
 
@@ -126,6 +128,26 @@ Setup: in Vercel add `UPLOAD_PASSWORD` = your password. Never put the password i
 
 You can also add gallery images straight in Notion: a row with `type` = Screenshots,
 `Published` ticked, and the image link in `thumbnail` (no `url` needed).
+
+## Private folder: _archive
+
+`_archive` (under **Others** in the sidebar) is a locked folder:
+
+- **Opening it:** one click only selects it; **double-click** (or double-tap) opens it, like
+  a folder on your computer. Then enter the **6-digit PIN** on the keypad (or type it).
+  It stays open until the page is reloaded.
+- **Inside:** a simple list — site icon, title and domain, ↗. Rows without a link show just the title.
+- **Adding:** the **Add** button opens a form with just **Title** and **URL**, both optional
+  (but not both empty). Rows are added to Notion published, tagged `_archive`.
+  If the title is empty, the domain is shown instead.
+- **Private:** rows tagged `_archive` are never sent by `/api/cards`, never saved in
+  `data/cms.json`, never screenshotted, and don't show in search. Only `/api/archive` sends
+  them, and only with the right PIN. A wrong PIN waits 1.5 seconds before answering, to slow
+  down guessing.
+- You can also add rows straight in Notion: `type` = `_archive`, `Published` ticked.
+
+Setup: in Vercel add `ARCHIVE_PIN` = your 6-digit PIN (numbers only), then redeploy. Never put
+the PIN in the code — this repo is public.
 
 ## Loading
 

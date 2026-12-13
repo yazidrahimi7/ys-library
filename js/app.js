@@ -41,6 +41,9 @@ const state = {
   activeId: "all",                             // "all" or a category id
   query: "",                                   // search text
   openGroups: new Set(config.groups.filter((g) => g.open).map((g) => g.name)),
+  // The locked folder (_archive): its PIN once entered, and its cards.
+  // Kept in memory only, so it locks again when the page is reloaded.
+  archive: { pin: "", cards: [] },
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -54,6 +57,8 @@ const lightbox = $("#lightbox");
 
 const activeCategory = () => allCategories.find((c) => c.id === state.activeId);
 const isGallery = (cat) => cat?.layout === "gallery";
+const isLocked = (cat) => cat?.locked === true;
+const pinDialog = $("#pin-dialog");
 
 /* ---------- 2. Sidebar ---------- */
 
@@ -82,7 +87,8 @@ function renderNav() {
     for (const cat of group.categories) {
       const item = navItem(cat.name, cat.id === state.activeId && !state.query);
       item.classList.add("nav-sub");
-      item.addEventListener("click", () => goTo(cat.id));
+      if (isLocked(cat)) lockedNavItem(item, cat);
+      else item.addEventListener("click", () => goTo(cat.id));
       inner.append(item);
     }
     items.append(inner);
@@ -90,6 +96,30 @@ function renderNav() {
     nav.append(wrap);
   }
 }
+
+// A locked folder opens like a folder on a computer: one click selects it,
+// a double-click (or double-tap, or Enter) opens it.
+function lockedNavItem(item, cat) {
+  item.classList.add("nav-locked");
+  item.title = "Double-click to open";
+  item.append(icon(state.archive.pin ? "unlock" : "lock", "nav-lock"));
+  let lastClick = 0;
+  item.addEventListener("click", (e) => {
+    const now = Date.now();
+    if (e.detail === 0 || now - lastClick < 450) {   // keyboard, or the 2nd click
+      lastClick = 0;
+      item.classList.remove("is-selected");
+      goTo(cat.id);
+    } else {
+      lastClick = now;
+      item.classList.add("is-selected");
+    }
+  });
+}
+// Clicking anywhere else clears the "selected" look
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".nav-locked")) nav.querySelectorAll(".is-selected").forEach((n) => n.classList.remove("is-selected"));
+});
 
 function navItem(label, active) {
   const btn = el("button", "nav-item" + (active ? " is-active" : ""));
@@ -111,9 +141,11 @@ function closeSidebar() { sidebar.classList.remove("is-open"); }
 
 // The Submit buttons say "Upload" on gallery pages
 function updateCtaLabels() {
-  const upload = isGallery(activeCategory());
-  document.querySelectorAll("[data-cta-label]").forEach((n) => (n.textContent = upload ? "Upload" : "Submit"));
-  $(".submit-btn").setAttribute("aria-label", upload ? "Upload a screenshot" : "Submit a website");
+  const mode = formMode();
+  const label = { upload: "Upload", archive: "Add", website: "Submit" }[mode];
+  const aria = { upload: "Upload a screenshot", archive: "Add to _archive", website: "Submit a website" }[mode];
+  document.querySelectorAll("[data-cta-label]").forEach((n) => (n.textContent = label));
+  $(".submit-btn").setAttribute("aria-label", aria);
 }
 
 /* ---------- 3. Content ---------- */
@@ -159,6 +191,7 @@ function renderContent() {
 
   // One category
   const cat = activeCategory();
+  if (isLocked(cat)) return renderLocked(cat);
   document.title = `${cat.name} · ${config.siteName}`;
   content.append(section(cat.name, cardsFor(cat.id), {
     empty: `Nothing in ${cat.name} yet.`,
@@ -186,7 +219,8 @@ function section(title, cards, { note, empty, viewAll, gallery } = {}) {
   if (!cards.length) {
     const box = el("div", "empty");
     box.append(el("p", "", empty || "Nothing here yet."));
-    const btn = el("button", "btn btn-primary", gallery ? "Upload a screenshot" : "Suggest a website");
+    const label = gallery ? "Upload a screenshot" : formMode() === "archive" ? "Add" : "Suggest a website";
+    const btn = el("button", "btn btn-primary", label);
     btn.prepend(icon("plus"));
     btn.addEventListener("click", () => openForm());
     box.append(btn);
@@ -214,22 +248,28 @@ function listSection(title, cards) {
 
   const list = el("div", "link-list");
   for (const item of cards) {
-    const row = el("a", "link-row");
-    row.href = item.url;
-    row.target = "_blank";
-    row.rel = "noopener";
+    // Archive rows may have no link: then the row is plain text
+    const row = el(item.url ? "a" : "div", "link-row");
+    if (item.url) {
+      row.href = item.url;
+      row.target = "_blank";
+      row.rel = "noopener";
+    }
 
     const iconBox = el("span", "link-icon");
-    iconBox.append(faviconEl(item.url));
+    iconBox.append(item.url ? faviconEl(item.url) : icon("file-text"));
 
     const text = el("span", "link-text");
-    text.append(el("span", "link-title", displayTitle(item.title)), el("span", "link-domain", domainOf(item.url)));
+    text.append(el("span", "link-title", displayTitle(item.title) || domainOf(item.url)));
+    if (item.url) text.append(el("span", "link-domain", domainOf(item.url)));
+    row.append(iconBox, text);
 
-    const arrow = el("span", "link-arrow");
-    arrow.setAttribute("aria-hidden", "true");
-    arrow.append(icon("arrow-up-right"));
-
-    row.append(iconBox, text, arrow);
+    if (item.url) {
+      const arrow = el("span", "link-arrow");
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.append(icon("arrow-up-right"));
+      row.append(arrow);
+    }
     list.append(row);
   }
   wrap.append(list);
@@ -421,6 +461,130 @@ lightbox.addEventListener("click", (e) => {
   if (e.target === lightbox || e.target.classList.contains("lightbox-figure")) lightbox.close();
 });
 
+/* ---------- Locked folder (_archive): PIN pad and list ---------- */
+
+// The locked folder's page: a list once unlocked, otherwise a "locked" note
+function renderLocked(cat) {
+  document.title = `${cat.name} · ${config.siteName}`;
+  if (state.archive.pin) {
+    const cards = sortCards(state.archive.cards);
+    if (cards.length) content.append(listSection(cat.name, cards));
+    else content.append(section(cat.name, [], { empty: `Nothing in ${cat.name} yet.` }));
+    return;
+  }
+  const wrap = el("section", "section");
+  const head = el("div", "section-head");
+  head.append(el("h2", "section-title", cat.name));
+  const box = el("div", "empty");
+  box.append(el("p", "", "This folder is locked."));
+  const btn = el("button", "btn btn-primary", "Enter PIN");
+  btn.prepend(icon("lock"));
+  btn.addEventListener("click", openPin);
+  box.append(btn);
+  wrap.append(head, box);
+  content.append(wrap);
+}
+
+function askPinIfLocked() {
+  if (isLocked(activeCategory()) && !state.archive.pin) openPin();
+}
+
+const PIN_LENGTH = 6;
+const PIN_TEXT = "Use your 6-digit PIN to open this folder.";
+let pinEntry = "";
+let pinBusy = false;
+
+function openPin() {
+  pinEntry = "";
+  showPinDots();
+  setPinText(PIN_TEXT);
+  if (!pinDialog.open) pinDialog.showModal();
+  $("#pin-title").focus();   // not a key, which would show a focus ring
+}
+
+function showPinDots() {
+  $("#pin-dots").querySelectorAll("span").forEach((d, i) => d.classList.toggle("is-filled", i < pinEntry.length));
+}
+
+function setPinText(text, isError = false) {
+  const p = $("#pin-text");
+  p.textContent = text;
+  p.classList.toggle("is-error", isError);
+}
+
+function pressPinKey(key) {
+  if (pinBusy) return;
+  if (key === "delete") pinEntry = pinEntry.slice(0, -1);
+  else if (pinEntry.length < PIN_LENGTH) pinEntry += key;
+  showPinDots();
+  if (pinEntry.length === PIN_LENGTH) checkPin();
+}
+
+async function checkPin() {
+  pinBusy = true;
+  pinDialog.classList.add("is-checking");
+  try {
+    const cards = await fetchArchive(pinEntry);
+    state.archive = { pin: pinEntry, cards };
+    pinDialog.close();
+    render();
+  } catch (err) {
+    setPinText(err.message, true);
+    pinEntry = "";
+    showPinDots();
+    const dots = $("#pin-dots");
+    dots.classList.remove("is-wrong");
+    void dots.offsetWidth;            // restart the shake animation
+    dots.classList.add("is-wrong");
+  } finally {
+    pinBusy = false;
+    pinDialog.classList.remove("is-checking");
+  }
+}
+
+async function fetchArchive(pin) {
+  const res = await fetch("api/archive", { headers: { "X-Archive-Pin": pin } });
+  const reply = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error("Wrong PIN. Try again.");
+  if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
+  return (reply.cards || []).map(prepareCard);
+}
+
+// Add form (title and link, both optional) → api/archive.js
+async function saveToArchive() {
+  const title = $("#archive-title").value.trim();
+  const url = normalizeUrl($("#archive-url").value);
+  if (!title && !url) throw new Error("Add a title or a link.");
+
+  const res = await fetch("api/archive", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Archive-Pin": state.archive.pin },
+    body: JSON.stringify({ title, url }),
+  });
+  const reply = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    // The PIN was changed meanwhile: lock the folder again
+    state.archive = { pin: "", cards: [] };
+    render();
+    throw new Error("The PIN has changed. Close this and open the folder again.");
+  }
+  if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
+  state.archive.cards.push(prepareCard(reply.card));
+  renderContent();
+  drawIcons();
+}
+
+$("#pin-keys").addEventListener("click", (e) => {
+  const key = e.target.closest("[data-key]");
+  if (key) pressPinKey(key.dataset.key);
+});
+// Typing works too: digits, and Backspace to delete
+pinDialog.addEventListener("keydown", (e) => {
+  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pressPinKey(e.key); }
+  else if (e.key === "Backspace") { e.preventDefault(); pressPinKey("delete"); }
+});
+$("#pin-dots").addEventListener("animationend", (e) => e.currentTarget.classList.remove("is-wrong"));
+
 /* ---------- 6. Loading skeleton ---------- */
 
 // Grey placeholder cards, shown only if cards take a while to load
@@ -468,7 +632,7 @@ function fillCategorySelect() {
   for (const group of config.groups) {
     const og = document.createElement("optgroup");
     og.label = group.name;
-    for (const cat of group.categories.filter((c) => !isGallery(c))) {
+    for (const cat of group.categories.filter((c) => !isGallery(c) && !isLocked(c))) {
       const opt = el("option", "", cat.name);
       opt.value = cat.name;
       og.append(opt);
@@ -477,7 +641,12 @@ function fillCategorySelect() {
   }
 }
 
-const formMode = () => (isGallery(activeCategory()) ? "upload" : "website");
+function formMode() {
+  const cat = activeCategory();
+  if (isGallery(cat)) return "upload";
+  if (isLocked(cat)) return "archive";
+  return "website";
+}
 let pickedImage = null;   // the File chosen in upload mode
 
 function openForm() {
@@ -501,7 +670,10 @@ function showForm() {
   form.dataset.mode = mode;
   form.querySelectorAll("[data-only]").forEach((n) => (n.hidden = n.dataset.only !== mode));
 
-  if (mode === "upload") {
+  if (mode === "archive") {
+    $("#form-title").textContent = "Add to _archive";
+    $("#send-btn").textContent = "Save";
+  } else if (mode === "upload") {
     $("#form-title").textContent = "Upload a screenshot";
     $("#send-btn").textContent = "Upload";
     $("#tags-preview").innerHTML = "";
@@ -533,7 +705,11 @@ form.addEventListener("submit", async (e) => {
   try {
     sendBtn.disabled = true;
     setMessage("");
-    if (mode === "upload") {
+    if (mode === "archive") {
+      sendBtn.textContent = "Saving…";
+      await saveToArchive();
+      showThanks("Saved", "It's in _archive now.");
+    } else if (mode === "upload") {
       sendBtn.textContent = "Uploading…";
       await uploadImage();
       showThanks("Uploaded!", "Your screenshot is in the gallery now.");
@@ -869,6 +1045,7 @@ window.addEventListener("hashchange", () => {
   if (state.loaded) render();
   else { renderNav(); updateCtaLabels(); renderSkeleton(); drawIcons(); }
   window.scrollTo({ top: 0 });
+  askPinIfLocked();
 });
 
 (async function start() {
@@ -876,6 +1053,7 @@ window.addEventListener("hashchange", () => {
   fillCategorySelect();
   readHash();
   render();           // show the layout right away
+  askPinIfLocked();   // opened straight at #archive
   const skeleton = setTimeout(renderSkeleton, SKELETON_DELAY);
   await loadCards();
   clearTimeout(skeleton);
