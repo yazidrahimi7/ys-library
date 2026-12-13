@@ -1201,10 +1201,9 @@ document.querySelectorAll("[data-close]").forEach((b) =>
   b.addEventListener("click", () => b.closest("dialog").close())
 );
 // Close the form when clicking the dark backdrop
+// (the dialog fills the screen; a click on it, not on the form, is outside)
 formDialog.addEventListener("click", (e) => {
-  const r = formDialog.getBoundingClientRect();
-  const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  if (e.target === formDialog && outside) formDialog.close();
+  if (e.target === formDialog) formDialog.close();
 });
 
 /* ---------- Search bar: hide on scroll down, show on scroll up ---------- */
