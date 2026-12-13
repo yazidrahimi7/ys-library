@@ -70,5 +70,9 @@ window.LIBRARY_CONFIG = {
       name: "Learn",
       categories: [{ id: "ux", name: "UX" }],
     },
+    {
+      name: "Others",
+      categories: [{ id: "others", name: "Others" }],
+    },
   ],
 };
