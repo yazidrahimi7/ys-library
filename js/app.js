@@ -160,7 +160,7 @@ function renderContent() {
     document.title = `Search · ${config.siteName}`;
     content.append(section(`Results for “${state.query}”`, results, {
       note: `${results.length} result${results.length === 1 ? "" : "s"}`,
-      empty: "Nothing matches your search.",
+      empty: { title: "No results", text: "Nothing matches your search. Try another word.", noAction: true },
     }));
     return;
   }
@@ -184,7 +184,7 @@ function renderContent() {
     if (more.length) content.append(listSection(config.moreHeading, more));
 
     if (!state.cards.length) {
-      content.append(section("All", [], { empty: "Nothing here yet." }));
+      content.append(section("All", [], { empty: { title: "Nothing here yet", text: "New finds will show up here." } }));
     }
     return;
   }
@@ -194,7 +194,10 @@ function renderContent() {
   if (isLocked(cat)) return renderLocked(cat);
   document.title = `${cat.name} · ${config.siteName}`;
   content.append(section(cat.name, cardsFor(cat.id), {
-    empty: `Nothing in ${cat.name} yet.`,
+    empty: {
+      title: `Nothing in ${cat.name} yet`,
+      text: isGallery(cat) ? "Uploaded screenshots will show up here." : "New finds will show up here.",
+    },
     gallery: isGallery(cat),
   }));
 }
@@ -217,14 +220,13 @@ function section(title, cards, { note, empty, viewAll, gallery } = {}) {
   if (note) wrap.append(el("p", "section-note", note));
 
   if (!cards.length) {
-    const box = el("div", "empty");
-    box.append(el("p", "", empty || "Nothing here yet."));
+    const { title: emptyTitle = "Nothing here yet", text = "", noAction = false } = empty || {};
     const label = gallery ? "Upload a screenshot" : formMode() === "archive" ? "Add" : "Suggest a website";
-    const btn = el("button", "btn btn-primary", label);
-    btn.prepend(icon("plus"));
-    btn.addEventListener("click", () => openForm());
-    box.append(btn);
-    wrap.append(box);
+    wrap.append(emptyState({
+      title: emptyTitle,
+      text,
+      action: noAction ? null : { label, icon: "plus", onClick: () => openForm() },
+    }));
     return wrap;
   }
 
@@ -280,6 +282,32 @@ function listSection(title, cards, { onDelete } = {}) {
 // "https://www.example.com/page" → "example.com"
 function domainOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
+// "Nothing here" message: a faded stack of cards, a title, a line of text
+// and an optional button. `icon` puts a small icon in the front card.
+function emptyState({ title, text, icon: iconName, action }) {
+  const box = el("div", "empty");
+
+  const art = el("div", "empty-art");
+  art.setAttribute("aria-hidden", "true");
+  const front = el("div", "empty-card");
+  const square = el("span", "empty-square");
+  if (iconName) square.append(icon(iconName));
+  const lines = el("span", "empty-lines");
+  lines.append(el("span"), el("span"));
+  front.append(square, lines);
+  art.append(el("div", "empty-card empty-card-back2"), el("div", "empty-card empty-card-back1"), front);
+
+  box.append(art, el("h3", "empty-title", title));
+  if (text) box.append(el("p", "empty-text", text));
+  if (action) {
+    const btn = el("button", "btn btn-ghost empty-action", action.label);
+    if (action.icon) btn.prepend(icon(action.icon));
+    btn.addEventListener("click", action.onClick);
+    box.append(btn);
+  }
+  return box;
 }
 
 /* ---------- 4. Cards ---------- */
@@ -470,19 +498,18 @@ function renderLocked(cat) {
   if (state.archive.pin) {
     const cards = sortCards(state.archive.cards);
     if (cards.length) content.append(listSection(cat.name, cards, { onDelete: deleteFromArchive }));
-    else content.append(section(cat.name, [], { empty: `Nothing in ${cat.name} yet.` }));
+    else content.append(section(cat.name, [], { empty: { title: `Nothing in ${cat.name} yet`, text: "Things you add will show up here." } }));
     return;
   }
   const wrap = el("section", "section");
   const head = el("div", "section-head");
   head.append(el("h2", "section-title", cat.name));
-  const box = el("div", "empty");
-  box.append(el("p", "", "This folder is locked."));
-  const btn = el("button", "btn btn-primary", "Enter PIN");
-  btn.prepend(icon("lock"));
-  btn.addEventListener("click", openPin);
-  box.append(btn);
-  wrap.append(head, box);
+  wrap.append(head, emptyState({
+    title: "This folder is locked",
+    text: "Enter your PIN to open it.",
+    icon: "lock",
+    action: { label: "Enter PIN", icon: "lock", onClick: openPin },
+  }));
   content.append(wrap);
 }
 

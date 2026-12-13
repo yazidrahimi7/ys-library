@@ -85,15 +85,20 @@
          Elements with data-only="website" / "upload" only show in that mode. -->
     <dialog class="dialog" id="form-dialog">
       <form id="submit-form" novalidate>
-        <div class="dialog-head">
-          <h3 id="form-title" tabindex="-1">Submit a website</h3>
-          <button type="button" class="icon-btn" data-close aria-label="Close">
-            <i data-lucide="x"></i>
-          </button>
+        <!-- Header: title, ✕ and a short note -->
+        <div class="dialog-header">
+          <div class="dialog-head">
+            <h3 id="form-title" tabindex="-1">Submit a website</h3>
+            <button type="button" class="icon-btn" data-close aria-label="Close">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <p class="dialog-note" data-only="website">Submissions are reviewed before they appear on the site.</p>
+          <p class="dialog-note" data-only="upload">Images are shrunk before uploading and appear in the gallery right away.</p>
         </div>
 
-        <p class="dialog-note" data-only="website">Submissions are reviewed before they appear on the site.</p>
-        <p class="dialog-note" data-only="upload">Images are shrunk before uploading and appear in the gallery right away.</p>
+        <!-- Body: the fields (scrolls if the screen is short) -->
+        <div class="dialog-body">
 
         <!-- Upload mode: the image -->
         <div class="field" data-only="upload">
@@ -167,7 +172,9 @@
         </label>
 
         <p class="form-message" id="form-message" role="status"></p>
+        </div>
 
+        <!-- Footer: buttons -->
         <div class="dialog-actions">
           <button type="button" class="btn btn-ghost" data-close>Cancel</button>
           <button type="submit" class="btn btn-primary" id="send-btn">Submit</button>
