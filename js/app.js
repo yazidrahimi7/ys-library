@@ -626,6 +626,7 @@ function swipeRow(row, onDelete) {
     offset = Math.max(-width(), Math.min(0, x));
     wrap.classList.toggle("is-animating", animate);
     row.style.marginRight = offset ? `${-offset}px` : "";
+    if (offset) wrap.classList.add("is-revealed");   // the button is hidden at rest
     del.style.width = Math.max(DELETE_WIDTH, -offset) + "px";
     wrap.classList.toggle("is-past-half", -offset > width() / 2);
   };
@@ -641,6 +642,8 @@ function swipeRow(row, onDelete) {
     wrap.classList.remove("is-open");
     del.tabIndex = -1;
     if (openSwipe === close) openSwipe = null;
+    // Hide the button again once the row has slid back
+    setTimeout(() => { if (!offset) wrap.classList.remove("is-revealed"); }, 300);
   }
   const remove = () => {
     if (openSwipe === close) openSwipe = null;

@@ -406,7 +406,9 @@ a { color: inherit; }
   color: #fff;
   font-size: 15px;
   font-weight: 500;
+  visibility: hidden;               /* only while swiping / open, so no red edge shows at rest */
 }
+.swipe.is-revealed .swipe-delete { visibility: visible; }
 .swipe-delete:hover { background: #e5352b; }
 .swipe-delete:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 .swipe.is-animating .swipe-row { transition: margin-right 280ms var(--ease-out); }
