@@ -29,6 +29,9 @@ const allCategories = config.groups.flatMap((g) => g.categories);
 // How many cards each category shows on the "All" page before "View all"
 const PREVIEW_COUNT = 8;
 
+// Show each card's Notion "description" under its title (hidden for now)
+const SHOW_DESCRIPTION = false;
+
 // Show the loading skeleton only if cards take longer than this (ms)
 const SKELETON_DELAY = 250;
 
@@ -225,10 +228,34 @@ function cardEl(item, list = [item]) {
     });
   }
   title.append(link);
-  card.append(title);
 
-  if (item.description) card.append(el("p", "card-desc", item.description));
+  // Bottom row: site icon · title · ↗ (the ↗ is only a picture — the whole
+  // card is already the link, so clicking it opens the website too)
+  const foot = el("div", "card-foot");
+  if (item.url) foot.append(faviconEl(item.url));
+  foot.append(title);
+  const arrow = el("span", "card-arrow");
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.append(icon(item.url ? "arrow-up-right" : "maximize-2"));
+  foot.append(arrow);
+  card.append(foot);
+
+  if (SHOW_DESCRIPTION && item.description) card.append(el("p", "card-desc", item.description));
   return card;
+}
+
+// The website's small icon (via Google's favicon service); hidden if none loads
+function faviconEl(url) {
+  const img = el("img", "card-favicon");
+  img.alt = "";
+  img.loading = "lazy";
+  try {
+    img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(new URL(url).hostname)}&sz=64`;
+  } catch {
+    img.hidden = true;
+  }
+  img.addEventListener("error", () => (img.hidden = true), { once: true });
+  return img;
 }
 
 // An <img> that shimmers until it loads, and becomes a grey box if it fails
@@ -378,7 +405,7 @@ function renderSkeleton() {
       const grid = el("div", "grid");
       for (let i = 0; i < 4; i++) {
         const card = el("div", "card skeleton-card");
-        card.append(el("div", "skeleton card-thumb"), el("div", "skeleton skeleton-line"), el("div", "skeleton skeleton-line short"));
+        card.append(el("div", "skeleton card-thumb"), el("div", "skeleton skeleton-line"));
         grid.append(card);
       }
       wrap.append(grid);
