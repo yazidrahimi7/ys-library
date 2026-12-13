@@ -377,7 +377,43 @@ a { color: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.link-domain { color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+.link-domain { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+
+/* Archive rows: swipe left (touch) or long-press (desktop) to show Delete */
+.swipe { position: relative; overflow: hidden; }
+.swipe-row {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+  touch-action: pan-y;              /* vertical scrolling stays with the page */
+  -webkit-touch-callout: none;      /* no iPhone link menu on long press */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.swipe-delete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 1px;                      /* keep the row's bottom line visible */
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 88px;
+  padding: 0 24px;
+  border: 0;
+  background: #ff3b30;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+}
+.swipe-delete:hover { background: #e5352b; }
+.swipe-delete:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.swipe.is-animating .swipe-row { transition: margin-right 280ms var(--ease-out); }
+.swipe.is-animating .swipe-delete { transition: width 280ms var(--ease-out); }
+/* Past half the width: the button stretches with the row, text moves to the left edge */
+.swipe.is-past-half .swipe-delete { justify-content: flex-start; }
+.swipe.is-removing { height: 0 !important; opacity: 0; transition: height 280ms var(--ease-out) 40ms, opacity 200ms ease; }
 
 /* The ↗ in an outlined square, like a small button */
 .link-arrow {
@@ -507,6 +543,16 @@ div.shot-img { height: 240px; background: var(--mid); }
 }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 
+/* Phones and tablets: sit higher, measured from the visible screen (dvh) —
+   centred on 100vh it ends up low, partly behind the browser's bottom bar */
+@media (max-width: 1199px) {
+  .dialog {
+    margin: max(48px, 8dvh) auto auto;
+    max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - max(48px, 8dvh) - 48px);
+  }
+}
+
 .dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .dialog-head h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 24px; letter-spacing: -0.4px; }
 .dialog-head h3:focus,
@@ -625,6 +671,7 @@ div.shot-img { height: 240px; background: var(--mid); }
 .toast.is-visible { opacity: 1; transform: none; }
 .toast.is-leaving { opacity: 0; transform: translateY(16px); }
 .toast-icon { width: 20px; height: 20px; color: #22c55e; }
+.toast.is-error .toast-icon { color: var(--danger); }
 .toast-text { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 20px; }
 .toast-close { width: 32px; height: 32px; }
 .toast-close .icon { width: 18px; height: 18px; }
@@ -828,6 +875,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   .card-title { font-size: 14px; line-height: 17.5px; }
   .link-row { gap: 12px; padding: 12px 0; }
   .link-row:hover { background: transparent; }
+  .swipe .swipe-row:hover { background: var(--bg); }   /* stay solid so the red button doesn't show through */
   .link-icon { width: 44px; height: 44px; }
   .link-icon .card-favicon { width: 20px; height: 20px; }
   .link-title { font-size: 14px; line-height: 17.5px; }

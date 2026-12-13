@@ -144,6 +144,10 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   `data/cms.json`, never screenshotted, and don't show in search. Only `/api/archive` sends
   them, and only with the right PIN. A wrong PIN waits 1.5 seconds before answering, to slow
   down guessing.
+- **Deleting:** on phones and tablets, swipe a row to the left. A short swipe shows a red
+  **Delete** button; swiping past half the row deletes it straight away. On desktop, press and
+  hold a row to show Delete. Deleting unticks `Published` in Notion (the row isn't erased —
+  tick it again to bring it back), and a toast confirms it.
 - You can also add rows straight in Notion: `type` = `_archive`, `Published` ticked.
 
 Setup: in Vercel add `ARCHIVE_PIN` = your 6-digit PIN (numbers only), then redeploy. Never put

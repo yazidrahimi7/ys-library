@@ -2,8 +2,10 @@
   ============================================================
   /api/archive — the private "_archive" folder, behind a 6-digit PIN.
   ============================================================
-  GET   → the archive's cards
-  POST  → add one: { title, url } (both optional, but not both empty)
+  GET              → the archive's cards
+  POST             → add one: { title, url } (both optional, but not both empty)
+  DELETE ?id=<id>  → remove one (unticks "Published" in Notion, so it's
+                     hidden but not lost — tick it again to bring it back)
 
   Every request must send the PIN in the "X-Archive-Pin" header. It's
   checked against the ARCHIVE_PIN Environment Variable in Vercel (6 digits)
@@ -15,7 +17,7 @@
 */
 
 import { timingSafeEqual } from "node:crypto";
-import { fetchPublishedCards, createArchiveRow } from "../lib/notion.js";
+import { fetchPublishedCards, createArchiveRow, fetchRow, setPublished } from "../lib/notion.js";
 
 // Length limits (characters)
 const LIMITS = { title: 200, url: 1000 };
@@ -25,9 +27,9 @@ const WRONG_PIN_DELAY_MS = 1500;
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "GET" && req.method !== "POST") {
-    res.setHeader("Allow", "GET, POST");
-    return res.status(405).json({ error: "Use GET or POST" });
+  if (!["GET", "POST", "DELETE"].includes(req.method)) {
+    res.setHeader("Allow", "GET, POST, DELETE");
+    return res.status(405).json({ error: "Use GET, POST or DELETE" });
   }
 
   const pin = String(process.env.ARCHIVE_PIN || "");
@@ -45,6 +47,19 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       const cards = await fetchPublishedCards(notion, { archived: true });
       return res.status(200).json({ cards });
+    }
+
+    if (req.method === "DELETE") {
+      const id = String(req.query?.id || "");
+      if (!/^[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}$/i.test(id)) {
+        return res.status(400).json({ error: "Bad id" });
+      }
+      // Only archive rows from our own database can be removed here
+      const row = await fetchRow(notion, id);
+      const ourDb = String(notion.databaseId || "").replace(/-/g, "");
+      if (row.databaseId !== ourDb || !row.archived) return res.status(404).json({ error: "Not found" });
+      await setPublished(notion, id, false);
+      return res.status(200).json({ ok: true });
     }
 
     const body = typeof req.body === "object" && req.body ? req.body : {};

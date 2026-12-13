@@ -240,7 +240,8 @@ function section(title, cards, { note, empty, viewAll, gallery } = {}) {
 
 // A heading + one row per card: site icon · title and domain · ↗
 // The whole row is the link and opens the website in a new tab.
-function listSection(title, cards) {
+// With `onDelete`, each row can be swiped / long-pressed to show Delete
+function listSection(title, cards, { onDelete } = {}) {
   const wrap = el("section", "section");
   const head = el("div", "section-head");
   head.append(el("h2", "section-title", title));
@@ -270,7 +271,7 @@ function listSection(title, cards) {
       arrow.append(icon("arrow-up-right"));
       row.append(arrow);
     }
-    list.append(row);
+    list.append(onDelete ? swipeRow(row, () => onDelete(item)) : row);
   }
   wrap.append(list);
   return wrap;
@@ -468,7 +469,7 @@ function renderLocked(cat) {
   document.title = `${cat.name} · ${config.siteName}`;
   if (state.archive.pin) {
     const cards = sortCards(state.archive.cards);
-    if (cards.length) content.append(listSection(cat.name, cards));
+    if (cards.length) content.append(listSection(cat.name, cards, { onDelete: deleteFromArchive }));
     else content.append(section(cat.name, [], { empty: `Nothing in ${cat.name} yet.` }));
     return;
   }
@@ -573,6 +574,149 @@ async function saveToArchive() {
   renderContent();
   drawIcons();
 }
+
+// Delete: hide the row at once, then untick "Published" in Notion.
+// If that fails, the row comes back.
+async function deleteFromArchive(item) {
+  state.archive.cards = state.archive.cards.filter((c) => c !== item);
+  try {
+    const res = await fetch(`api/archive?id=${encodeURIComponent(item.id)}`, {
+      method: "DELETE",
+      headers: { "X-Archive-Pin": state.archive.pin },
+    });
+    const reply = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
+    showToast("Deleted from _archive");
+  } catch (err) {
+    state.archive.cards.push(item);
+    showToast(`Couldn't delete: ${err.message}`, { error: true });
+  }
+  renderContent();
+  drawIcons();
+}
+
+/* ---------- Swipe / long-press to delete (archive rows) ---------- */
+
+const DELETE_WIDTH = 88;      // the red Delete button (px)
+const LONG_PRESS_MS = 500;    // desktop: hold this long to show Delete
+let openSwipe = null;         // the row whose Delete button is showing
+
+// Wraps a list row: a red Delete button sits behind it at the right end.
+// Phones/tablets: swipe left — a short swipe shows Delete, more than half
+// the row's width deletes straight away. Desktop: hold the mouse down.
+function swipeRow(row, onDelete) {
+  const wrap = el("div", "swipe");
+  const del = el("button", "swipe-delete", "Delete");
+  del.type = "button";
+  del.tabIndex = -1;
+  row.classList.add("swipe-row");
+  row.draggable = false;
+  wrap.append(del, row);
+
+  // How far the Delete button has come in from the right (px, ≤ 0). The row
+  // gets narrower by that much (its text stays in place), not moved.
+  let offset = 0;
+  let start = null;               // pointer start: { x, y, offset }
+  let dragging = false;           // a horizontal swipe is under way
+  let pressTimer = null;
+  let suppressClick = false;      // don't open the link after a swipe / long press
+
+  const width = () => wrap.offsetWidth;
+  const setOffset = (x, animate) => {
+    offset = Math.max(-width(), Math.min(0, x));
+    wrap.classList.toggle("is-animating", animate);
+    row.style.marginRight = offset ? `${-offset}px` : "";
+    del.style.width = Math.max(DELETE_WIDTH, -offset) + "px";
+    wrap.classList.toggle("is-past-half", -offset > width() / 2);
+  };
+  const open = () => {
+    if (openSwipe && openSwipe !== close) openSwipe();
+    setOffset(-DELETE_WIDTH, true);
+    wrap.classList.add("is-open");
+    del.tabIndex = 0;
+    openSwipe = close;
+  };
+  function close() {
+    setOffset(0, true);
+    wrap.classList.remove("is-open");
+    del.tabIndex = -1;
+    if (openSwipe === close) openSwipe = null;
+  }
+  const remove = () => {
+    if (openSwipe === close) openSwipe = null;
+    // Slide the row out, fold the gap closed, then delete
+    setOffset(-width(), true);
+    wrap.style.height = wrap.offsetHeight + "px";
+    requestAnimationFrame(() => wrap.classList.add("is-removing"));
+    setTimeout(onDelete, 320);
+  };
+
+  row.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    start = { x: e.clientX, y: e.clientY, offset };
+    dragging = false;
+    if (e.pointerType === "mouse") {
+      // Desktop: long press shows Delete
+      pressTimer = setTimeout(() => { suppressClick = true; open(); }, LONG_PRESS_MS);
+    }
+  });
+
+  row.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (e.pointerType === "mouse") {
+      if (Math.hypot(dx, dy) > 6) clearTimeout(pressTimer);   // moving cancels the long press
+      return;
+    }
+    if (!dragging) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { start = null; return; }   // scrolling the page
+      if (Math.abs(dx) < 8) return;
+      dragging = true;
+      suppressClick = true;
+      try { row.setPointerCapture(e.pointerId); } catch {}   // keep getting moves if the finger leaves the row
+      if (openSwipe && openSwipe !== close) openSwipe();
+    }
+    setOffset(start.offset + dx, false);
+  });
+
+  const end = () => {
+    clearTimeout(pressTimer);
+    if (dragging) {
+      if (-offset > width() / 2) remove();             // more than half: delete now
+      else if (-offset > DELETE_WIDTH / 2) open();     // a bit: show Delete
+      else close();
+    }
+    start = null;
+    dragging = false;
+  };
+  row.addEventListener("pointerup", end);
+  row.addEventListener("pointercancel", end);
+  row.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") clearTimeout(pressTimer); });
+
+  // A tap on an open row closes it instead of opening the link
+  row.addEventListener("click", (e) => {
+    if (suppressClick || wrap.classList.contains("is-open")) {
+      e.preventDefault();
+      if (!suppressClick) close();
+    }
+    suppressClick = false;
+  });
+  row.addEventListener("contextmenu", (e) => { if (wrap.classList.contains("is-open")) e.preventDefault(); });
+  // Keyboard: Delete key on a focused row shows the button
+  row.addEventListener("keydown", (e) => {
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); open(); del.focus(); }
+    if (e.key === "Escape") close();
+  });
+
+  del.addEventListener("click", remove);
+  return wrap;
+}
+
+// Tapping or clicking anywhere else closes an open Delete button
+document.addEventListener("pointerdown", (e) => {
+  if (openSwipe && !e.target.closest(".swipe.is-open")) openSwipe();
+});
 
 $("#pin-keys").addEventListener("click", (e) => {
   const key = e.target.closest("[data-key]");
@@ -732,12 +876,12 @@ form.addEventListener("submit", async (e) => {
 const TOAST_MS = 4000;
 let toastTimer = null;
 
-function showToast(message) {
+function showToast(message, { error = false } = {}) {
   const region = $("#toast-region");
   region.querySelectorAll(".toast").forEach(hideToast);   // one at a time
 
-  const toast = el("div", "toast");
-  toast.append(icon("circle-check", "toast-icon"), el("span", "toast-text", message));
+  const toast = el("div", "toast" + (error ? " is-error" : ""));
+  toast.append(icon(error ? "circle-x" : "circle-check", "toast-icon"), el("span", "toast-text", message));
   const close = el("button", "icon-btn toast-close");
   close.setAttribute("aria-label", "Dismiss");
   close.append(icon("x"));
