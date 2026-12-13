@@ -63,7 +63,8 @@ const pinDialog = $("#pin-dialog");
 /* ---------- 2. Sidebar ---------- */
 
 function renderNav() {
-  nav.innerHTML = "";
+  // Clear everything but the highlight (kept in place so it can slide)
+  for (const child of [...nav.children]) if (child !== navHighlight && child !== navHover) child.remove();
 
   const all = navItem("All", state.activeId === "all" && !state.query);
   all.classList.add("nav-all");
@@ -80,13 +81,15 @@ function renderNav() {
       state.openGroups.has(group.name) ? state.openGroups.delete(group.name) : state.openGroups.add(group.name);
       wrap.classList.toggle("is-open");
       header.setAttribute("aria-expanded", wrap.classList.contains("is-open"));
+      followHighlight();   // items below move while the group opens/closes
     });
 
     const items = el("div", "nav-group-items");
     const inner = el("div");
-    for (const cat of group.categories) {
+    for (const [i, cat] of group.categories.entries()) {
       const item = navItem(cat.name, cat.id === state.activeId && !state.query);
       item.classList.add("nav-sub");
+      item.style.setProperty("--i", i);   // staggers the fade-in when the group opens
       if (isLocked(cat)) lockedNavItem(item, cat);
       else item.addEventListener("click", () => goTo(cat.id));
       inner.append(item);
@@ -95,7 +98,80 @@ function renderNav() {
     wrap.append(header, items);
     nav.append(wrap);
   }
+
+  if (!navHighlight.isConnected) nav.prepend(navHover, navHighlight);   // hover under active
+  placeHighlight();
+  hoveredItem = null;   // the rows were rebuilt
 }
+
+/* ---------- Sliding highlight behind the active sidebar item ----------
+   The sidebar is rebuilt on every page change, so the highlight is one
+   element kept outside it: it starts where it was and slides to the new
+   active item. Hidden when nothing is active (search) or the active item
+   is inside a closed group. */
+const navHighlight = el("div", "nav-highlight");
+navHighlight.setAttribute("aria-hidden", "true");
+
+function placeHighlight(animate = true) {
+  const item = nav.querySelector(".nav-item.is-active");
+  const group = item?.closest(".nav-group");
+  const visible = item && (!group || group.classList.contains("is-open"));
+  navHighlight.style.opacity = visible ? "1" : "0";
+  if (!visible) return;
+
+  const y = item.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+  const h = item.offsetHeight;
+  const first = !navHighlight.style.height;
+  navHighlight.classList.toggle("no-anim", !animate || first);
+  navHighlight.style.transform = `translateY(${y}px)`;
+  navHighlight.style.height = `${h}px`;
+}
+
+// While a group opens or closes, keep both highlights on their rows
+let followUntil = 0;
+function followHighlight() {
+  const running = followUntil > performance.now();
+  followUntil = performance.now() + 300;
+  if (running) return;
+  const step = () => {
+    placeHighlight(false);
+    if (hoveredItem) placeHover(hoveredItem, false);
+    if (performance.now() < followUntil) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- Hover highlight that glides after the mouse ---------- */
+const navHover = el("div", "nav-hover");
+navHover.setAttribute("aria-hidden", "true");
+let hoveredItem = null;
+
+function placeHover(item, animate) {
+  const y = item.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+  navHover.classList.toggle("no-anim", !animate);
+  navHover.style.transform = `translateY(${y}px)`;
+  navHover.style.height = `${item.offsetHeight}px`;
+}
+
+nav.addEventListener("pointerover", (e) => {
+  if (e.pointerType !== "mouse") return;   // phones/tablets: no hover
+  const item = e.target.closest(".nav-item");
+  if (!item || item === hoveredItem) return;
+  // Coming in from outside the menu: appear on the row, then glide from there
+  const entering = !navHover.classList.contains("is-on");
+  placeHover(item, !entering);
+  if (entering) {
+    void navHover.offsetHeight;   // apply the jump before fading in
+    navHover.classList.add("is-on");
+  }
+  hoveredItem = item;
+});
+nav.addEventListener("pointerleave", () => {
+  navHover.classList.remove("is-on");
+  hoveredItem = null;
+});
+window.addEventListener("resize", () => placeHighlight(false));
+document.fonts?.ready.then(() => placeHighlight(false));
 
 // A locked folder opens like a folder on a computer: one click selects it,
 // a double-click (or double-tap, or Enter) opens it.
@@ -1193,6 +1269,7 @@ function render() {
   renderContent();
   updateCtaLabels();
   drawIcons();
+  placeHighlight();   // again, now that the icons are drawn (they change row heights slightly)
 }
 
 /* ---------- 10. Start ---------- */
@@ -1261,7 +1338,7 @@ $("#sidebar-backdrop").addEventListener("click", closeSidebar);
 window.addEventListener("hashchange", () => {
   readHash();
   if (state.loaded) render();
-  else { renderNav(); updateCtaLabels(); renderSkeleton(); drawIcons(); }
+  else { renderNav(); updateCtaLabels(); renderSkeleton(); drawIcons(); placeHighlight(); }
   window.scrollTo({ top: 0 });
   askPinIfLocked();
 });

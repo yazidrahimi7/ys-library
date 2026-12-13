@@ -27,7 +27,7 @@ html:has(dialog[open]) { overflow: hidden; }
   --font-mono: "Geist Mono", ui-monospace, monospace;
   --font-pixel: "DepartureMono", "Geist Mono", ui-monospace, monospace;
 
-  --sidebar-width: clamp(220px, 15vw, 256px); /* narrower now that the sidebar text is 12px */
+  --sidebar-width: 256px;
   --gutter: 24px;                         /* space around the main area */
   --radius: 8px;
   --card-columns: 4;                      /* cards per row on desktop (tablet/mobile below) */
@@ -97,7 +97,38 @@ a { color: inherit; }
 .logo { display: block; width: 52px; height: 52px; }
 .logo svg { width: 100%; height: 100%; display: block; }
 
-.nav { margin: 36px 0 32px; }
+.nav { position: relative; margin: 36px 0 32px; }
+
+/* One shared highlight behind the active item; it slides when you pick another */
+.nav-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  border-radius: var(--radius);
+  background: var(--mid);
+  pointer-events: none;
+  /* fast start, soft landing: close to the spring 21st.dev uses */
+  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), height 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 150ms ease;
+}
+.nav-highlight.no-anim { transition: opacity 150ms ease; }
+
+/* Hover highlight: glides from row to row under the mouse, fades in when
+   the mouse enters the menu and out when it leaves. Sits under the active
+   highlight, so the active row keeps its colour. */
+.nav-hover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  border-radius: var(--radius);
+  background: var(--hover);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1), height 300ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease;
+}
+.nav-hover.no-anim { transition: opacity 180ms ease; }
+.nav-hover.is-on { opacity: 1; }
 
 /* One clickable row: "All", a group header, or a category */
 .nav-item {
@@ -114,10 +145,10 @@ a { color: inherit; }
   font-weight: 500;
   line-height: 15px;
   text-align: left;
+  position: relative;               /* sits above the sliding highlight */
   transition: background-color 150ms ease;
 }
-.nav-item:hover { background: var(--hover); }
-.nav-item.is-active { background: var(--mid); }
+/* Hover and active backgrounds come from the two gliding highlights below */
 .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .nav-all { margin-bottom: 8px; }
@@ -135,7 +166,43 @@ a { color: inherit; }
   transition: grid-template-rows 200ms var(--ease-out);
 }
 .nav-group.is-open .nav-group-items { grid-template-rows: 1fr; }
-.nav-group-items > div { overflow: hidden; }
+.nav-group-items > div { position: relative; overflow: hidden; }
+
+/* Thin guide line down the left of a group's categories;
+   the piece next to the active category is brighter */
+.nav-group-items > div::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 12px;
+  width: 1px;
+  background: var(--border);
+}
+.nav-sub.is-active::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 12px;
+  width: 1px;
+  background: var(--text);
+}
+
+/* Opening a group: its categories fade and drop in, one after another.
+   Closing stays quick (no delay). */
+.nav-group .nav-sub {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: background-color 150ms ease, opacity 120ms ease, transform 120ms ease;
+}
+.nav-group.is-open .nav-sub {
+  opacity: 1;
+  transform: none;
+  transition: background-color 150ms ease,
+    opacity 220ms ease calc(var(--i, 0) * 30ms),
+    transform 260ms var(--ease-out) calc(var(--i, 0) * 30ms);
+}
 .nav-chevron { transition: transform 200ms var(--ease-out); }
 .nav-group.is-open .nav-chevron { transform: rotate(180deg); }
 
