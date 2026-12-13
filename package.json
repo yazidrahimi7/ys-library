@@ -7,6 +7,7 @@
   },
   "scripts": {
     "start": "python -m http.server 5173",
-    "sync": "node --env-file=.env scripts/sync-notion.mjs"
+    "sync": "node --env-file=.env scripts/sync-notion.mjs",
+    "shrink": "node --env-file=.env scripts/shrink-thumbnails.mjs"
   }
 }
