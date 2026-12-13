@@ -12,7 +12,11 @@
   --text-2: rgba(186, 186, 186, 0.7);     /* secondary text (#BABABA at 70%) */
   --danger: #ff6b6b;
 
-  --font: "Inter", "Helvetica Neue", Arial, sans-serif;
+  /* Typography (after curations.supply): system sans for names and headings,
+     Geist Mono for metadata, DepartureMono (pixel) for section titles */
+  --font: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-pixel: "DepartureMono", "Geist Mono", ui-monospace, monospace;
 
   --sidebar-width: clamp(240px, 18vw, 345px);
   --gutter: 24px;                         /* space around the main area */
@@ -26,6 +30,14 @@
 /* ============================================================
    BASE
    ============================================================ */
+@font-face {
+  font-family: "DepartureMono";
+  src: url("../fonts/DepartureMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
@@ -34,6 +46,7 @@ body {
   color: var(--text);
   font-family: var(--font);
   font-size: 16px;
+  line-height: 24px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -84,7 +97,10 @@ a { color: inherit; }
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  font-size: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
   text-align: left;
   transition: background-color 150ms ease;
 }
@@ -93,6 +109,8 @@ a { color: inherit; }
 .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .nav-all { margin-bottom: 8px; }
+/* Group headers (Inspiration, Design…) stay in the sans font */
+.nav-group > .nav-item { font-family: var(--font); font-size: 14px; line-height: 17.5px; letter-spacing: -0.6px; }
 .nav-sub { padding-left: 32px; }
 
 /* Group open/close: animates the list height smoothly */
@@ -120,8 +138,8 @@ a { color: inherit; }
   border-radius: 6px;
   background: #1638a8 url("../images/promo-art.png") center / cover no-repeat;
 }
-.promo-heading { margin: 20px 0 6px; font-size: 18px; font-weight: 600; }
-.promo-text { margin: 0 0 20px; color: var(--text-2); }
+.promo-heading { margin: 20px 0 6px; font-size: 16px; font-weight: 500; line-height: 20px; }
+.promo-text { margin: 0 0 20px; color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
 
 .btn-pill {
   display: inline-flex;
@@ -134,8 +152,11 @@ a { color: inherit; }
   border-radius: 999px;
   background: var(--text);
   color: var(--bg);
-  font-size: 17px;
+  font-family: var(--font-mono);
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
+  text-transform: uppercase;
   transition: transform 160ms var(--ease-out), opacity 150ms ease;
 }
 .btn-pill:hover { opacity: 0.9; }
@@ -173,7 +194,7 @@ a { color: inherit; }
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 18px;
+  font-size: 16px;
 }
 .search input::placeholder { color: var(--text-2); }
 .search input::-webkit-search-cancel-button { filter: invert(1); opacity: 0.6; }
@@ -186,7 +207,7 @@ a { color: inherit; }
   gap: 16px;
   margin-bottom: 20px;
 }
-.section-title { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; }
+.section-title { margin: 0; font-family: var(--font-pixel); font-size: 20px; font-weight: 400; line-height: 30px; text-transform: uppercase; }
 /* "View all" — a plain text link at the end of the title row */
 .view-all {
   flex-shrink: 0;
@@ -194,7 +215,10 @@ a { color: inherit; }
   align-items: center;
   gap: 6px;
   color: var(--text-2);
-  font-size: 15px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
   text-decoration: none;
   transition: color 150ms ease;
 }
@@ -202,7 +226,7 @@ a { color: inherit; }
 .view-all:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
 .view-all .feather { width: 16px; height: 16px; transition: transform 150ms ease; }
 .view-all:hover .feather { transform: translateX(2px); }
-.section-note { margin: -12px 0 20px; color: var(--text-2); }
+.section-note { margin: -12px 0 20px; color: var(--text-2); font-family: var(--font-mono); font-size: 14px; line-height: 20px; }
 
 .grid {
   display: grid;
@@ -236,9 +260,9 @@ a { color: inherit; }
 
 .card-title {
   margin: 18px 0 0;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -252,8 +276,9 @@ a { color: inherit; }
 .card-desc {
   margin: 10px 0 0;
   color: var(--text-2);
-  font-size: 15px;
-  line-height: 1.6;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
   /* Max 2 lines, then "…" */
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -313,7 +338,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   to   { background-position: -100% 0; }
 }
 .skeleton { border-radius: var(--radius); }
-.skeleton-title { width: 180px; height: 28px; margin-bottom: 20px; }
+.skeleton-title { width: 180px; height: 24px; margin-bottom: 20px; }
 .skeleton-card { pointer-events: none; }
 .skeleton-card .card-thumb { border-radius: 4px; }
 .skeleton-line { height: 16px; margin-top: 18px; width: 70%; border-radius: 4px; }
@@ -330,8 +355,9 @@ div.shot-img { height: 240px; background: var(--mid); }
   padding: 11px 18px;
   border: 0;
   border-radius: var(--radius);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
   transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
 .btn:active { transform: scale(0.97); }
@@ -374,10 +400,10 @@ div.shot-img { height: 240px; background: var(--mid); }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 
 .dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.dialog-head h3 { margin: 0; font-size: 22px; font-weight: 500; }
+.dialog-head h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 24px; letter-spacing: -0.4px; }
 .dialog-head h3:focus,
 .lightbox-figure:focus { outline: none; }   /* focused on open only to keep focus off the ✕ */
-.dialog-note { margin: 0 0 24px; color: var(--text-2); font-size: 14px; }
+.dialog-note { margin: 0 0 24px; color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
 
 /* Small warning when screenshots are running low */
 .quota-note {
@@ -385,15 +411,16 @@ div.shot-img { height: 240px; background: var(--mid); }
   gap: 6px;
   align-items: flex-start;
   color: var(--text-2);
-  font-size: 13px;
-  line-height: 1.5;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
 }
 .quota-note[hidden] { display: none; }
 .quota-note .feather { width: 14px; height: 14px; margin-top: 3px; }
 
 .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .field > span,
-.field > label { color: var(--text-2); font-size: 13px; }
+.field > label { color: var(--text-2); font-family: var(--font-mono); font-size: 12px; font-weight: 500; line-height: 15px; }
 
 /* Tags (gallery images): small chips */
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -404,8 +431,9 @@ div.shot-img { height: 240px; background: var(--mid); }
   border-radius: 999px;
   background: var(--mid);
   color: var(--text);
-  font-size: 13px;
-  line-height: 1.4;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
 }
 .lightbox-figure .tag-list { justify-content: center; }
 .field input,
@@ -418,7 +446,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   background: var(--mid);
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
 }
 .field input::placeholder,
 .field textarea::placeholder { color: var(--text-2); }
@@ -429,11 +457,11 @@ div.shot-img { height: 240px; background: var(--mid); }
 /* Spam trap field: hidden from people (not display:none, which some bots skip) */
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
-.form-message { margin: 0; min-height: 1em; font-size: 14px; }
+.form-message { margin: 0; min-height: 1em; font-size: 14px; line-height: 20px; }
 .form-message.is-error { color: var(--danger); }
 
-.thanks h3 { margin: 0 0 12px; font-size: 22px; font-weight: 500; }
-.thanks p { margin: 0; color: var(--text-2); line-height: 1.6; }
+.thanks h3 { margin: 0 0 12px; font-size: 20px; font-weight: 500; line-height: 24px; letter-spacing: -0.4px; }
+.thanks p { margin: 0; color: var(--text-2); line-height: 24px; }
 
 .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 
@@ -455,7 +483,7 @@ div.shot-img { height: 240px; background: var(--mid); }
 .image-pick:focus-within { border-color: var(--focus); }
 .image-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .image-pick img { max-width: 100%; max-height: 260px; border-radius: 4px; }
-.image-pick-hint { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; }
+.image-pick-hint { display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
 
 /* ============================================================
    IMAGE VIEWER (gallery)
@@ -493,7 +521,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   object-fit: contain;
   border-radius: var(--radius);
 }
-.lightbox-figure figcaption { color: var(--text-2); font-size: 14px; text-align: center; }
+.lightbox-figure figcaption { color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; text-align: center; }
 
 .lightbox .icon-btn { position: absolute; z-index: 1; width: 44px; height: 44px; color: var(--text); background: rgba(35, 35, 35, 0.8); }
 .lightbox .icon-btn:hover { background: var(--mid); }
@@ -567,7 +595,11 @@ div.shot-img { height: 240px; background: var(--mid); }
   .search input { font-size: 16px; }
   .menu-btn, .submit-btn { width: 48px; height: 48px; }
   .section { margin-top: 32px; }
-  .section-title { font-size: 24px; }
+  /* Type steps down on phones, like curations.supply */
+  .section-title { font-size: 14px; line-height: 21px; }
+  .skeleton-title { height: 18px; }
+  .card-title { font-size: 14px; line-height: 17.5px; }
+  .dialog-head h3, .thanks h3 { font-size: 18px; line-height: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
