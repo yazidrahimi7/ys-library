@@ -1,6 +1,9 @@
 /* ============================================================
    DESIGN TOKENS — change colors, fonts and sizes here.
    ============================================================ */
+/* While the form, PIN pad or image viewer is open, the page behind stays still */
+html:has(dialog[open]) { overflow: hidden; }
+
 /* Hide every scrollbar on the site; scrolling still works (wheel, touch, keys) */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }

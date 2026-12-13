@@ -513,6 +513,24 @@ function renderLocked(cat) {
   content.append(wrap);
 }
 
+// Forget the PIN and the archive's rows (they only live in this page's memory)
+function lockArchive() {
+  if (!state.archive.pin) return;
+  state.archive = { pin: "", cards: [] };
+  if (formDialog.open && formMode() === "archive") formDialog.close();
+}
+
+// Switching to another tab or app, or closing the page, also locks it
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    if (!state.archive.pin) return;
+    lockArchive();
+    if (state.loaded) render();
+  } else {
+    askPinIfLocked();
+  }
+});
+
 function askPinIfLocked() {
   if (isLocked(activeCategory()) && !state.archive.pin) openPin();
 }
@@ -1160,7 +1178,10 @@ function normalizeUrl(value = "") {
 // Read the active category from the address (#all, #web, #figma, ...)
 function readHash() {
   const id = location.hash.slice(1);
+  const wasLocked = isLocked(activeCategory());
   state.activeId = allCategories.some((c) => c.id === id) ? id : "all";
+  // Leaving _archive locks it again: coming back needs the PIN
+  if (wasLocked && !isLocked(activeCategory())) lockArchive();
 
   // Open the group that holds the active category
   const group = config.groups.find((g) => g.categories.some((c) => c.id === state.activeId));
