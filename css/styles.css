@@ -316,6 +316,61 @@ a { color: inherit; }
   overflow: hidden;
 }
 
+/* ============================================================
+   LINK LIST — the "More" rows at the bottom of the All page
+   ============================================================ */
+.link-list { border-top: 1px solid var(--line); }
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+.link-row:hover { background: #141414; }
+.link-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.link-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.link-icon .card-favicon { width: 24px; height: 24px; }
+
+.link-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.link-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-domain { color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+
+/* The ↗ in an outlined square, like a small button */
+.link-arrow {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.link-arrow .feather { width: 18px; height: 18px; transition: transform 150ms var(--ease-out); }
+.link-row:hover .link-arrow { color: var(--text); border-color: var(--focus); }
+.link-row:hover .link-arrow .feather { transform: translate(1px, -1px); }
+
 .empty {
   padding: 48px 24px;
   border: 1px dashed var(--border);
@@ -630,6 +685,11 @@ div.shot-img { height: 240px; background: var(--mid); }
   .card { padding: 16px 16px 14px; }
   .card-foot { margin-top: 14px; }
   .card-title { font-size: 14px; line-height: 17.5px; }
+  .link-row { gap: 12px; padding: 12px 0; }
+  .link-row:hover { background: transparent; }
+  .link-icon { width: 44px; height: 44px; }
+  .link-icon .card-favicon { width: 20px; height: 20px; }
+  .link-title { font-size: 14px; line-height: 17.5px; }
   .dialog-head h3, .thanks h3 { font-size: 18px; line-height: 22px; }
 }
 

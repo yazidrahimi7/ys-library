@@ -147,6 +147,10 @@ function renderContent() {
       content.append(section(cat.name, cards.slice(0, PREVIEW_COUNT), { viewAll: more }));
     }
 
+    // "More": a simple list at the very bottom (cards tagged config.moreTag)
+    const more = sortCards(state.cards.filter((c) => hasTag(c, config.moreTag) && c.url));
+    if (more.length) content.append(listSection(config.moreHeading, more));
+
     if (!state.cards.length) {
       content.append(section("All", [], { empty: "Nothing here yet." }));
     }
@@ -198,6 +202,43 @@ function section(title, cards, { note, empty, viewAll, gallery } = {}) {
     wrap.append(grid);
   }
   return wrap;
+}
+
+// A heading + one row per card: site icon · title and domain · ↗
+// The whole row is the link and opens the website in a new tab.
+function listSection(title, cards) {
+  const wrap = el("section", "section");
+  const head = el("div", "section-head");
+  head.append(el("h2", "section-title", title));
+  wrap.append(head);
+
+  const list = el("div", "link-list");
+  for (const item of cards) {
+    const row = el("a", "link-row");
+    row.href = item.url;
+    row.target = "_blank";
+    row.rel = "noopener";
+
+    const iconBox = el("span", "link-icon");
+    iconBox.append(faviconEl(item.url));
+
+    const text = el("span", "link-text");
+    text.append(el("span", "link-title", displayTitle(item.title)), el("span", "link-domain", domainOf(item.url)));
+
+    const arrow = el("span", "link-arrow");
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.append(icon("arrow-up-right"));
+
+    row.append(iconBox, text, arrow);
+    list.append(row);
+  }
+  wrap.append(list);
+  return wrap;
+}
+
+// "https://www.example.com/page" → "example.com"
+function domainOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
 }
 
 /* ---------- 4. Cards ---------- */
@@ -289,8 +330,12 @@ function isStarred(card) {
 
 // Tagged with config.featuredTag (e.g. "Featured") in Notion's "type" column
 function isFeatured(card) {
-  const tag = config.featuredTag.toLowerCase();
-  return card.types.some((t) => t.toLowerCase() === tag);
+  return hasTag(card, config.featuredTag);
+}
+
+// Does the card have this Notion "type" tag? (any capitalisation)
+function hasTag(card, tag) {
+  return card.types.some((t) => t.toLowerCase() === String(tag).toLowerCase());
 }
 
 // The ⭐ only pins a card to the top of its lists — don't show it in the title

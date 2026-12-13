@@ -67,7 +67,7 @@ Cards are managed in the **library CMS** Notion database.
 | `url` | Where the card links (opens in a new tab). `https://` is added if missing |
 | `thumbnail` | Image link for the card. Leave empty to get an automatic screenshot |
 | `description` | Card description |
-| `type` | Categories the card appears in (tag names must match the sidebar names in `js/config.js`). Add the **Featured** tag to also show it in the Featured row |
+| `type` | Categories the card appears in (tag names must match the sidebar names in `js/config.js`). Add the **Featured** tag to also show it in the Featured row, or the **More** tag to list it at the bottom of the All page |
 | `Published` | Only checked rows appear on the site |
 | `tags` | Optional. Free-form tags for gallery images, filled by the Upload form |
 | `order` | Optional Number column. Position: 1 first, 2 second… Empty = after numbered cards |

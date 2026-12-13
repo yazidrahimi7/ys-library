@@ -23,6 +23,11 @@ window.LIBRARY_CONFIG = {
   // at the top of the "All" page. (It isn't a sidebar category.)
   featuredTag: "Featured",
 
+  // Cards with this "type" tag in Notion appear as a list at the very
+  // bottom of the "All" page, under this heading. (Not a sidebar category.)
+  moreTag: "More",
+  moreHeading: "More",
+
   // The card at the bottom of the sidebar
   promo: {
     heading: "Have a nice idea?",
