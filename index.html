@@ -21,8 +21,8 @@
     <!-- Pixel font for section titles (fonts/, MIT licence) -->
     <link rel="preload" href="fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="css/styles.css" />
-    <!-- Feather icons (https://feathericons.com). Use: <i data-feather="search"></i> -->
-    <script src="https://unpkg.com/feather-icons@4.29.2/dist/feather.min.js"></script>
+    <!-- Lucide icons (https://lucide.dev/icons). Use: <i data-lucide="search"></i> -->
+    <script src="https://unpkg.com/lucide@1.91.0/dist/umd/lucide.min.js"></script>
   </head>
   <body>
     <div class="app">
@@ -38,7 +38,7 @@
           </a>
           <!-- Only visible on tablet/mobile, where the sidebar slides in -->
           <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="Close menu">
-            <i data-feather="x"></i>
+            <i data-lucide="x"></i>
           </button>
         </div>
 
@@ -51,7 +51,7 @@
           <p class="promo-heading" data-text="promo.heading"></p>
           <p class="promo-text" data-text="promo.text"></p>
           <button class="btn-pill" data-open-submit>
-            <i data-feather="plus"></i> <span data-cta-label>Submit</span>
+            <i data-lucide="plus"></i> <span data-cta-label>Submit</span>
           </button>
         </div>
       </aside>
@@ -61,15 +61,15 @@
       <main class="main">
         <div class="topbar">
           <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open menu">
-            <i data-feather="menu"></i>
+            <i data-lucide="menu"></i>
           </button>
           <label class="search">
-            <i data-feather="search"></i>
+            <i data-lucide="search"></i>
             <input id="search" type="search" autocomplete="off" aria-label="Search websites" />
           </label>
           <!-- Only visible on tablet/mobile (the sidebar's Submit card is hidden there) -->
           <button class="icon-btn submit-btn" data-open-submit aria-label="Submit a website">
-            <i data-feather="plus"></i>
+            <i data-lucide="plus"></i>
           </button>
         </div>
 
@@ -88,7 +88,7 @@
         <div class="dialog-head">
           <h3 id="form-title" tabindex="-1">Submit a website</h3>
           <button type="button" class="icon-btn" data-close aria-label="Close">
-            <i data-feather="x"></i>
+            <i data-lucide="x"></i>
           </button>
         </div>
 
@@ -102,7 +102,7 @@
             <input type="file" id="image-input" accept="image/*" />
             <img id="image-preview" alt="" hidden />
             <span class="image-pick-hint" id="image-hint">
-              <i data-feather="image"></i>
+              <i data-lucide="image"></i>
               Tap to choose a screenshot
             </span>
           </label>
@@ -150,7 +150,7 @@
           <input name="thumbnail" type="url" placeholder="https://example.com/image.png" maxlength="500" />
           <!-- Shown only when screenshots are running low (filled in by app.js) -->
           <span class="quota-note" id="quota-note" hidden>
-            <i data-feather="info"></i>
+            <i data-lucide="info"></i>
             <span id="quota-text"></span>
           </span>
         </label>
@@ -173,21 +173,14 @@
           <button type="submit" class="btn btn-primary" id="send-btn">Submit</button>
         </div>
       </form>
-
-      <!-- Shown after a successful submission / upload -->
-      <div class="thanks" id="thanks" hidden>
-        <h3 id="thanks-title">Thanks!</h3>
-        <p id="thanks-text"></p>
-        <div class="dialog-actions">
-          <button type="button" class="btn btn-ghost" id="submit-another">Add another</button>
-          <button type="button" class="btn btn-primary" data-close>Done</button>
-        </div>
-      </div>
     </dialog>
+
+    <!-- ============ TOAST (e.g. "Saved") — filled in by app.js ============ -->
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
 
     <!-- ============ PIN PAD (locked folders, e.g. _archive) ============ -->
     <dialog class="pin" id="pin-dialog" aria-labelledby="pin-title">
-      <button class="icon-btn pin-close" data-close aria-label="Close"><i data-feather="x"></i></button>
+      <button class="icon-btn pin-close" data-close aria-label="Close"><i data-lucide="x"></i></button>
       <div class="pin-body">
         <h2 class="pin-title" id="pin-title" tabindex="-1">Enter your PIN</h2>
         <p class="pin-text" id="pin-text">Use your 6-digit PIN to open this folder.</p>
@@ -206,20 +199,20 @@
           <button type="button" data-key="9">9</button>
           <span></span>
           <button type="button" data-key="0">0</button>
-          <button type="button" class="pin-delete" data-key="delete" aria-label="Delete"><i data-feather="delete"></i></button>
+          <button type="button" class="pin-delete" data-key="delete" aria-label="Delete"><i data-lucide="delete"></i></button>
         </div>
       </div>
     </dialog>
 
     <!-- ============ IMAGE VIEWER (gallery) ============ -->
     <dialog class="lightbox" id="lightbox" aria-label="Image viewer">
-      <button class="icon-btn lightbox-close" data-close aria-label="Close"><i data-feather="x"></i></button>
-      <button class="icon-btn lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous image"><i data-feather="chevron-left"></i></button>
+      <button class="icon-btn lightbox-close" data-close aria-label="Close"><i data-lucide="x"></i></button>
+      <button class="icon-btn lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous image"><i data-lucide="chevron-left"></i></button>
       <figure class="lightbox-figure" tabindex="-1">
         <img id="lightbox-img" alt="" />
         <figcaption id="lightbox-caption"></figcaption>
       </figure>
-      <button class="icon-btn lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next image"><i data-feather="chevron-right"></i></button>
+      <button class="icon-btn lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next image"><i data-lucide="chevron-right"></i></button>
     </dialog>
 
     <!-- Order matters: config must load before app -->

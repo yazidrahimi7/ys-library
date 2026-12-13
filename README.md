@@ -50,7 +50,7 @@ Submit form says it only works on the live site.
 - **Search**: type in the search bar to search titles, descriptions, links and
   categories across all cards. `Esc` clears it.
 
-Icons are from [Feather](https://feathericons.com): write `<i data-feather="name"></i>`
+Icons are from [Lucide](https://lucide.dev/icons): write `<i data-lucide="name"></i>`
 in the HTML, or `icon("name")` in `js/app.js`.
 
 ## Cards from Notion (headless CMS)

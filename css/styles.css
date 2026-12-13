@@ -57,7 +57,7 @@ body {
 button { font: inherit; color: inherit; cursor: pointer; }
 [hidden] { display: none !important; }   /* "hidden" always wins over display rules */
 a { color: inherit; }
-.feather { width: 20px; height: 20px; stroke-width: 2; flex-shrink: 0; }
+.icon { width: 20px; height: 20px; stroke-width: 2; flex-shrink: 0; }
 
 /* ============================================================
    LAYOUT
@@ -209,7 +209,7 @@ a { color: inherit; }
   transition: border-color 150ms ease;
 }
 .search:focus-within { border-color: var(--focus); }
-.search .feather { width: 22px; height: 22px; }
+.search .icon { width: 22px; height: 22px; }
 .search input {
   flex: 1;
   min-width: 0;
@@ -248,8 +248,8 @@ a { color: inherit; }
 }
 .view-all:hover { color: var(--text); }
 .view-all:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
-.view-all .feather { width: 16px; height: 16px; transition: transform 150ms ease; }
-.view-all:hover .feather { transform: translateX(2px); }
+.view-all .icon { width: 16px; height: 16px; transition: transform 150ms ease; }
+.view-all:hover .icon { transform: translateX(2px); }
 .section-note { margin: -12px 0 20px; color: var(--text-2); font-family: var(--font-mono); font-size: 14px; line-height: 20px; }
 
 /* Cards sit in a grid of thin lines (no gaps): the grid draws the top and
@@ -317,7 +317,7 @@ a { color: inherit; }
   color: var(--text-2);
   transition: color 150ms ease, transform 150ms var(--ease-out);
 }
-.card-arrow .feather { width: 18px; height: 18px; }
+.card-arrow .icon { width: 18px; height: 18px; }
 .card:hover .card-arrow { color: var(--text); transform: translate(1px, -1px); }
 
 /* The title link covers the whole card, so the full card is clickable */
@@ -366,7 +366,7 @@ a { color: inherit; }
   background: var(--surface);
 }
 .link-icon .card-favicon { width: 24px; height: 24px; }
-.link-icon .feather { width: 20px; height: 20px; color: var(--text-2); }   /* archive rows without a link */
+.link-icon .icon { width: 20px; height: 20px; color: var(--text-2); }   /* archive rows without a link */
 
 .link-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .link-title {
@@ -391,9 +391,9 @@ a { color: inherit; }
   color: var(--text-2);
   transition: color 150ms ease, border-color 150ms ease;
 }
-.link-arrow .feather { width: 18px; height: 18px; transition: transform 150ms var(--ease-out); }
+.link-arrow .icon { width: 18px; height: 18px; transition: transform 150ms var(--ease-out); }
 .link-row:hover .link-arrow { color: var(--text); border-color: var(--focus); }
-.link-row:hover .link-arrow .feather { transform: translate(1px, -1px); }
+.link-row:hover .link-arrow .icon { transform: translate(1px, -1px); }
 
 .empty {
   padding: 48px 24px;
@@ -524,7 +524,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   line-height: 16px;
 }
 .quota-note[hidden] { display: none; }
-.quota-note .feather { width: 14px; height: 14px; margin-top: 3px; }
+.quota-note .icon { width: 14px; height: 14px; margin-top: 3px; }
 
 .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .field > span,
@@ -568,8 +568,6 @@ div.shot-img { height: 240px; background: var(--mid); }
 .form-message { margin: 0; min-height: 1em; font-size: 14px; line-height: 20px; }
 .form-message.is-error { color: var(--danger); }
 
-.thanks h3 { margin: 0 0 12px; font-size: 20px; font-weight: 500; line-height: 24px; letter-spacing: -0.4px; }
-.thanks p { margin: 0; color: var(--text-2); line-height: 24px; }
 
 .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 
@@ -592,6 +590,54 @@ div.shot-img { height: 240px; background: var(--mid); }
 .image-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .image-pick img { max-width: 100%; max-height: 260px; border-radius: 4px; }
 .image-pick-hint { display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+
+/* ============================================================
+   TOAST — "Saved", "Uploaded…": bottom of the screen on phones and
+   tablets, bottom right on desktop
+   ============================================================ */
+.toast-region {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;           /* only the toast itself is clickable */
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 420px;
+  padding: 10px 10px 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #121212;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 200ms ease, transform 300ms var(--ease-out);
+}
+.toast.is-visible { opacity: 1; transform: none; }
+.toast.is-leaving { opacity: 0; transform: translateY(16px); }
+.toast-icon { width: 20px; height: 20px; color: #22c55e; }
+.toast-text { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 20px; }
+.toast-close { width: 32px; height: 32px; }
+.toast-close .icon { width: 18px; height: 18px; }
+
+@media (max-width: 1199px) {
+  .toast-region {
+    left: 16px;
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    align-items: stretch;
+  }
+  .toast { width: auto; max-width: none; }
+}
 
 /* ============================================================
    PIN PAD — locked folders (_archive)
@@ -657,7 +703,7 @@ div.shot-img { height: 240px; background: var(--mid); }
 .pin-keys button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pin-keys .pin-delete { border-color: transparent; background: transparent; color: var(--text-2); }
 .pin-keys .pin-delete:hover { background: transparent; color: var(--text); }
-.pin-delete .feather { width: 24px; height: 24px; }
+.pin-delete .icon { width: 24px; height: 24px; }
 
 @media (max-width: 767px) {
   .pin-keys { gap: 16px 36px; }
@@ -785,7 +831,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   .link-icon { width: 44px; height: 44px; }
   .link-icon .card-favicon { width: 20px; height: 20px; }
   .link-title { font-size: 14px; line-height: 17.5px; }
-  .dialog-head h3, .thanks h3 { font-size: 18px; line-height: 22px; }
+  .dialog-head h3 { font-size: 18px; line-height: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -102,7 +102,7 @@ function renderNav() {
 function lockedNavItem(item, cat) {
   item.classList.add("nav-locked");
   item.title = "Double-click to open";
-  item.append(icon(state.archive.pin ? "unlock" : "lock", "nav-lock"));
+  item.append(icon(state.archive.pin ? "lock-open" : "lock", "nav-lock"));
   let lastClick = 0;
   item.addEventListener("click", (e) => {
     const now = Date.now();
@@ -257,7 +257,7 @@ function listSection(title, cards) {
     }
 
     const iconBox = el("span", "link-icon");
-    iconBox.append(item.url ? faviconEl(item.url) : icon("file-text"));
+    iconBox.append(item.url ? faviconEl(item.url) : icon("type"));
 
     const text = el("span", "link-text");
     text.append(el("span", "link-title", displayTitle(item.title) || domainOf(item.url)));
@@ -663,7 +663,7 @@ function openForm() {
   }
 }
 
-// Reset the form for the current mode and show it (instead of "Thanks")
+// Reset the form for the current mode
 function showForm() {
   form.reset();
   const mode = formMode();
@@ -686,8 +686,6 @@ function showForm() {
     if (active && !isGallery(active)) form.type.value = active.name;
   }
   setMessage("");
-  form.hidden = false;
-  $("#thanks").hidden = true;
 }
 
 function setMessage(text, isError = false) {
@@ -708,15 +706,18 @@ form.addEventListener("submit", async (e) => {
     if (mode === "archive") {
       sendBtn.textContent = "Saving…";
       await saveToArchive();
-      showThanks("Saved", "It's in _archive now.");
+      formDialog.close();
+      showToast("Saved to _archive");
     } else if (mode === "upload") {
       sendBtn.textContent = "Uploading…";
       await uploadImage();
-      showThanks("Uploaded!", "Your screenshot is in the gallery now.");
+      formDialog.close();
+      showToast("Uploaded to the gallery");
     } else {
       sendBtn.textContent = "Sending…";
       await submitWebsite();
-      showThanks("Thanks!", "Your suggestion was sent. It will appear on the site once it's reviewed.");
+      formDialog.close();
+      showToast("Thanks! Your suggestion was sent for review.");
     }
   } catch (err) {
     setMessage(err.message || "Something went wrong. Please try again.", true);
@@ -726,11 +727,34 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
-function showThanks(title, text) {
-  $("#thanks-title").textContent = title;
-  $("#thanks-text").textContent = text;
-  form.hidden = true;
-  $("#thanks").hidden = false;
+// A small message that slides in at the bottom (bottom right on desktop)
+// and goes away by itself after a few seconds, or with its ✕
+const TOAST_MS = 4000;
+let toastTimer = null;
+
+function showToast(message) {
+  const region = $("#toast-region");
+  region.querySelectorAll(".toast").forEach(hideToast);   // one at a time
+
+  const toast = el("div", "toast");
+  toast.append(icon("circle-check", "toast-icon"), el("span", "toast-text", message));
+  const close = el("button", "icon-btn toast-close");
+  close.setAttribute("aria-label", "Dismiss");
+  close.append(icon("x"));
+  close.addEventListener("click", () => hideToast(toast));
+  toast.append(close);
+  region.append(toast);
+  drawIcons();
+
+  requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add("is-visible")));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => hideToast(toast), TOAST_MS);
+}
+
+function hideToast(toast) {
+  toast.classList.remove("is-visible");
+  toast.classList.add("is-leaving");
+  setTimeout(() => toast.remove(), 300);
 }
 
 async function submitWebsite() {
@@ -858,11 +882,6 @@ function submitErrorFor(status) {
   return "Something went wrong. Please try again.";
 }
 
-$("#submit-another").addEventListener("click", () => {
-  showForm();
-  if (formMode() === "website") form.url.focus();
-});
-
 // Small warning when screenshots for preview images are running low
 // (see api/quota.js). Checked once per page visit; nothing shows if unknown.
 let quotaRequest = null;
@@ -935,20 +954,25 @@ function el(tag, className = "", text = "") {
   return node;
 }
 
-// A Feather icon by name (see https://feathericons.com)
+// A Lucide icon by name (see https://lucide.dev/icons), e.g. icon("search")
 function icon(name, className = "") {
   const i = document.createElement("i");
-  i.dataset.feather = name;
+  i.dataset.lucide = name;
   if (className) i.dataset.class = className;
   return i;
 }
 
-// Turn every <i data-feather="..."> into its SVG icon
+// Turn every <i data-lucide="..."> into its SVG icon
 function drawIcons() {
-  if (!window.feather) return;
-  document.querySelectorAll("i[data-feather]").forEach((i) => {
-    const extra = i.dataset.class ? { class: `feather feather-${i.dataset.feather} ${i.dataset.class}` } : {};
-    i.outerHTML = feather.icons[i.dataset.feather].toSvg(extra);
+  if (!window.lucide) return;
+  document.querySelectorAll("i[data-lucide]").forEach((i) => {
+    const name = i.dataset.lucide;
+    const node = lucide.icons[name.replace(/(^|-)([a-z0-9])/g, (_, __, c) => c.toUpperCase())];   // "arrow-up-right" → ArrowUpRight
+    if (!node) return console.warn(`No Lucide icon named "${name}"`);
+    const svg = lucide.createElement(node);
+    svg.setAttribute("class", `icon icon-${name} ${i.dataset.class || ""}`.trim());
+    svg.setAttribute("aria-hidden", "true");
+    i.replaceWith(svg);
   });
 }
 
