@@ -833,6 +833,33 @@ formDialog.addEventListener("click", (e) => {
   if (e.target === formDialog && outside) formDialog.close();
 });
 
+/* ---------- Search bar: hide on scroll down, show on scroll up ---------- */
+
+const topbar = $(".topbar");
+let lastScrollY = window.scrollY;
+let scrollTicking = false;
+
+function updateTopbar() {
+  const y = window.scrollY;
+  const nearTop = y < topbar.offsetHeight + 40;
+  const typing = topbar.contains(document.activeElement);   // don't hide the search while it's in use
+
+  if (nearTop || typing || y < lastScrollY - 4) topbar.classList.remove("is-hidden");
+  else if (y > lastScrollY + 4) topbar.classList.add("is-hidden");
+  topbar.classList.toggle("is-stuck", !nearTop);
+
+  // Ignore tiny moves (trackpads, iPhone bounce) so it doesn't flicker
+  if (Math.abs(y - lastScrollY) > 4 || nearTop) lastScrollY = y;
+  scrollTicking = false;
+}
+
+window.addEventListener("scroll", () => {
+  if (!scrollTicking) {
+    scrollTicking = true;
+    requestAnimationFrame(updateTopbar);
+  }
+}, { passive: true });
+
 $("#menu-btn").addEventListener("click", openSidebar);
 $("#sidebar-close").addEventListener("click", closeSidebar);
 $("#sidebar-backdrop").addEventListener("click", closeSidebar);

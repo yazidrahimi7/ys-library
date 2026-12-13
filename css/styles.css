@@ -168,7 +168,24 @@ a { color: inherit; }
    ============================================================ */
 .main { padding: 28px var(--gutter) 40px; min-width: 0; }
 
-.topbar { display: flex; gap: 12px; align-items: center; }
+/* The search bar stays at the top of the screen: it slides up out of view
+   when you scroll down and slides back down when you scroll up (js/app.js).
+   It stretches over the side gutters so cards don't show beside it. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: -12px calc(-1 * var(--gutter)) 0;
+  padding: 12px var(--gutter);
+  border-bottom: 1px solid transparent;
+  background: var(--bg);
+  transition: transform 300ms var(--ease-out), border-color 150ms ease;
+}
+.topbar.is-stuck { border-bottom-color: var(--line); }
+.topbar.is-hidden { transform: translateY(-100%); }
 
 .search {
   flex: 1;
