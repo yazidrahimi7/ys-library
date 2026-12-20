@@ -1,3 +1,8 @@
+/* Tailwind utilities for new components (e.g. from 21st.dev). Its base reset
+   ("preflight") is left out, so the styles below look exactly as before. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
 /* ============================================================
    DESIGN TOKENS — change colors, fonts and sizes here.
    ============================================================ */
@@ -41,7 +46,7 @@ html:has(dialog[open]) { overflow: hidden; }
    ============================================================ */
 @font-face {
   font-family: "DepartureMono";
-  src: url("../fonts/DepartureMono-Regular.woff2") format("woff2");
+  src: url("/fonts/DepartureMono-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -108,10 +113,8 @@ a { color: inherit; }
   border-radius: var(--radius);
   background: var(--mid);
   pointer-events: none;
-  /* fast start, soft landing: close to the spring 21st.dev uses */
-  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), height 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 150ms ease;
+  /* moved by a Motion spring (src/components/Sidebar.jsx) */
 }
-.nav-highlight.no-anim { transition: opacity 150ms ease; }
 
 /* Hover highlight: glides from row to row under the mouse, fades in when
    the mouse enters the menu and out when it leaves. Sits under the active
@@ -123,12 +126,8 @@ a { color: inherit; }
   width: 100%;
   border-radius: var(--radius);
   background: var(--hover);
-  opacity: 0;
   pointer-events: none;
-  transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1), height 300ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease;
 }
-.nav-hover.no-anim { transition: opacity 180ms ease; }
-.nav-hover.is-on { opacity: 1; }
 
 /* One clickable row: "All", a group header, or a category */
 .nav-item {
@@ -218,7 +217,7 @@ a { color: inherit; }
 .promo-art {
   height: 84px;
   border-radius: 6px;
-  background: #1638a8 url("../images/promo-art.png") center / cover no-repeat;
+  background: #1638a8 url("/images/promo-art.png") center / cover no-repeat;
 }
 .promo-heading { margin: 16px 0 4px; font-size: 16px; font-weight: 500; line-height: 20px; }
 .promo-text { margin: 0 0 16px; color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
@@ -453,44 +452,6 @@ a { color: inherit; }
   text-overflow: ellipsis;
 }
 .link-domain { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
-
-/* Archive rows: swipe left (touch) or long-press (desktop) to show Delete */
-.swipe { position: relative; overflow: hidden; }
-.swipe-row {
-  position: relative;
-  z-index: 1;
-  background: var(--bg);
-  touch-action: pan-y;              /* vertical scrolling stays with the page */
-  -webkit-touch-callout: none;      /* no iPhone link menu on long press */
-  user-select: none;
-  -webkit-user-select: none;
-}
-.swipe-delete {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 1px;                      /* keep the row's bottom line visible */
-  z-index: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  width: 88px;
-  padding: 0 24px;
-  border: 0;
-  background: #ff3b30;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 500;
-  visibility: hidden;               /* only while swiping / open, so no red edge shows at rest */
-}
-.swipe.is-revealed .swipe-delete { visibility: visible; }
-.swipe-delete:hover { background: #e5352b; }
-.swipe-delete:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
-.swipe.is-animating .swipe-row { transition: margin-right 280ms var(--ease-out); }
-.swipe.is-animating .swipe-delete { transition: width 280ms var(--ease-out); }
-/* Past half the width: the button stretches with the row, text moves to the left edge */
-.swipe.is-past-half .swipe-delete { justify-content: flex-start; }
-.swipe.is-removing { height: 0 !important; opacity: 0; transition: height 280ms var(--ease-out) 40ms, opacity 200ms ease; }
 
 /* The ↗ in an outlined square, like a small button */
 .link-arrow {
@@ -869,52 +830,6 @@ div.shot-img { height: 240px; background: var(--mid); }
 .pin-text { margin: 10px 0 0; min-height: 24px; color: var(--text-2); }
 .pin-text.is-error { color: var(--danger); }
 
-.pin-dots { display: flex; gap: 12px; margin: 32px 0 40px; }
-.pin-dots span {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
-}
-.pin-dots span.is-filled { background: var(--text); border-color: var(--text); transform: scale(1.1); }
-.pin.is-checking .pin-dots span { animation: pin-pulse 900ms ease-in-out infinite; }
-.pin-dots.is-wrong { animation: pin-shake 400ms ease; }
-@keyframes pin-pulse { 50% { opacity: 0.35; } }
-@keyframes pin-shake {
-  20%, 60% { transform: translateX(-8px); }
-  40%, 80% { transform: translateX(8px); }
-}
-
-.pin-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 16px 48px; }
-.pin-keys button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  border: 1px solid #2a2a2a;
-  border-radius: 50%;
-  background: var(--surface);
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1;
-  transition: background-color 120ms ease, transform 120ms var(--ease-out);
-  -webkit-tap-highlight-color: transparent;
-}
-.pin-keys button:hover { background: var(--mid); }
-.pin-keys button:active { transform: scale(0.94); background: #2c2c2c; }
-.pin-keys button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.pin-keys .pin-delete { border-color: transparent; background: transparent; color: var(--text-2); }
-.pin-keys .pin-delete:hover { background: transparent; color: var(--text); }
-.pin-delete .icon { width: 24px; height: 24px; }
-
-@media (max-width: 767px) {
-  .pin-keys { gap: 16px 36px; }
-  .pin-title { font-size: 26px; line-height: 32px; }
-}
-
 /* ============================================================
    IMAGE VIEWER (gallery)
    ============================================================ */
@@ -1033,7 +948,6 @@ div.shot-img { height: 240px; background: var(--mid); }
   .card-title { font-size: 14px; line-height: 17.5px; }
   .link-row { gap: 12px; padding: 12px 0; }
   .link-row:hover { background: transparent; }
-  .swipe .swipe-row:hover { background: var(--bg); }   /* stay solid so the red button doesn't show through */
   .link-icon { width: 44px; height: 44px; }
   .link-icon .card-favicon { width: 20px; height: 20px; }
   .link-title { font-size: 14px; line-height: 17.5px; }
@@ -1044,3 +958,280 @@ div.shot-img { height: 240px; background: var(--mid); }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
   .skeleton, .is-loading { animation: none; }
 }
+
+/* ============================================================
+   LOOK — after the "Sela" dashboard: the page sits in a raised,
+   rounded panel next to the sidebar; separate rounded cards with
+   thin borders; quiet grey text; sans headings. (Draft — delete
+   this block to go back to the previous look.)
+   ============================================================ */
+:root {
+  --bg: #0e0e0f;                          /* window + sidebar */
+  --panel: #141415;                       /* the raised main panel */
+  --surface: #1a1a1b;                     /* cards, inputs, dialogs */
+  --mid: #222224;                         /* active row, buttons */
+  --hover: #1c1c1e;                       /* hover row */
+  --border: #2a2a2c;                      /* card and panel borders */
+  --line: #232325;                        /* dividers */
+  --focus: #5a5a5f;
+  --text: #f4f4f5;
+  --text-2: #8e8e93;                      /* secondary text */
+  --radius: 8px;
+  --radius-lg: 12px;                      /* cards and panels */
+  --gutter: 20px;
+  --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar { padding: 16px 12px 16px; border-right: 0; }
+.sidebar-top { padding-left: 8px; min-height: 36px; }
+.logo { display: flex; align-items: center; gap: 10px; width: auto; height: 28px; color: var(--text); text-decoration: none; }
+.logo svg { width: 28px; height: 28px; }
+.logo-name { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
+.nav { margin: 20px 0 24px; }
+.nav-item {
+  padding: 7px 10px;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  transition: color 150ms ease;
+}
+.nav-item:hover, .nav-item.is-active { color: var(--text); }
+.nav-all { margin-bottom: 4px; }
+.nav-group > .nav-item { font-size: 14px; line-height: 20px; letter-spacing: 0; }
+.nav-group { margin-top: 2px; }
+.nav-sub { padding-left: 28px; font-size: 13.5px; }
+.nav-group-items > div::before { left: 17px; background: var(--line); }
+.nav-sub.is-active::before { left: 17px; background: var(--text-2); }
+.nav-chevron { width: 16px; height: 16px; color: var(--text-2); }
+.nav-highlight { background: var(--mid); }
+.nav-hover { background: var(--hover); }
+
+/* Submit card: a bordered card like the dashboard's panels */
+.promo { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); }
+.promo-art { height: 72px; border-radius: var(--radius); }
+.promo-heading { margin: 12px 0 2px; font-size: 14px; font-weight: 600; }
+.promo-text { margin-bottom: 12px; }
+.btn-pill { padding: 9px 14px; border-radius: var(--radius); font-family: var(--font); font-size: 14px; font-weight: 600; text-transform: none; gap: 6px; }
+.btn-pill .icon { width: 16px; height: 16px; }
+
+/* ---------- Main panel ---------- */
+.main {
+  margin: 8px 8px 8px 0;
+  padding: 0 var(--gutter) 32px;
+  min-height: calc(100vh - 16px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+/* Top bar: "Library / Web" on the left, search and Submit on the right */
+.topbar {
+  top: 8px;
+  gap: 10px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 14px var(--gutter);
+  border-radius: 14px 14px 0 0;
+  background: var(--panel);
+}
+.topbar.is-stuck { border-bottom-color: var(--border); }
+.crumbs { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
+.crumbs a { color: var(--text-2); text-decoration: none; transition: color 150ms ease; }
+.crumbs a:hover { color: var(--text); }
+.crumbs-here { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search {
+  flex: 0 1 260px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.search:hover { background: var(--hover); }
+.search:focus-within { border-color: var(--focus); background: var(--panel); }
+.search .icon { width: 16px; height: 16px; }
+.search input { font-size: 14px; }
+.search-kbd {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: 11px;
+  line-height: 16px;
+}
+.topbar-cta { height: 36px; padding: 0 12px; gap: 6px; }
+.topbar-cta .icon { width: 16px; height: 16px; }
+
+/* Section titles: plain sans, like "Revenue" / "MRR movement" */
+.section { margin-top: 28px; }
+.section:first-child { margin-top: 12px; }
+.section-head { margin-bottom: 14px; }
+.section-title { font-family: var(--font); font-size: 16px; font-weight: 600; line-height: 24px; text-transform: none; letter-spacing: -0.2px; }
+.section-note { margin: -8px 0 14px; font-family: var(--font); font-size: 13px; }
+.view-all { font-family: var(--font); font-size: 13px; }
+.skeleton-title { width: 140px; height: 20px; }
+
+/* ---------- Cards: the previous grid of thin lines, on the panel colour ---------- */
+.card { background: var(--panel); }
+.card:hover { background: #18181a; }
+
+/* Lists (More, _archive): one bordered panel with dividers */
+.link-list { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.link-row { padding: 12px 14px; gap: 12px; border-bottom-color: var(--line); }
+.link-list > .link-row:last-child { border-bottom: 0; }
+.link-row:hover { background: #1d1d1f; }
+.link-icon { width: 40px; height: 40px; border: 1px solid var(--border); background: var(--panel); }
+.link-icon .card-favicon { width: 20px; height: 20px; }
+.link-title { font-size: 14px; line-height: 20px; }
+.link-arrow { width: 32px; height: 32px; }
+.link-arrow .icon { width: 16px; height: 16px; }
+
+/* Gallery */
+.shot { border-radius: var(--radius-lg); }
+
+/* Buttons and dialogs pick up the new colours; corners a touch rounder */
+.btn { padding: 8px 14px; border-radius: var(--radius); }
+.btn-ghost:hover { background: var(--hover); }
+.icon-btn:hover { background: var(--hover); }
+
+@media (max-width: 1199px) {
+  .main { margin: 8px; }
+  .topbar { top: 8px; }
+  .crumbs, .topbar-cta { display: none; }
+  .search { flex: 1 1 auto; }
+  .search-kbd { display: none; }
+  .menu-btn,
+  .submit-btn { width: 36px; height: 36px; border: 1px solid var(--border); background: var(--panel); }
+  .menu-btn .icon, .submit-btn .icon { width: 18px; height: 18px; }
+  .sidebar { padding: 16px 12px; background: var(--bg); border-right: 1px solid var(--border); }
+}
+
+@media (max-width: 767px) {
+  /* Phones: the panel fills the screen edge to edge */
+  .main { margin: 0; min-height: 100vh; border: 0; border-radius: 0; padding-top: 0; }
+  .topbar { top: 0; border-radius: 0; padding: 12px var(--gutter); }
+  .search { height: 40px; }
+  .menu-btn, .submit-btn { width: 40px; height: 40px; }
+  .section { margin-top: 24px; }
+  .section-title { font-size: 15px; line-height: 22px; }
+  .link-row { padding: 10px 12px; }
+  .link-row:hover { background: transparent; }
+}
+
+/* ---------- PIN screen: six cells that fuse into "Unlocked" (Otp.tsx) ---------- */
+.pin::backdrop { background: rgba(10, 10, 11, 0.96); }
+.pin-lock {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.pin-lock .icon { width: 20px; height: 20px; }
+.pin-title { font-size: 22px; font-weight: 600; line-height: 28px; letter-spacing: -0.3px; }
+.pin-text { margin: 6px 0 32px; font-size: 14px; line-height: 20px; }
+
+.otp { display: flex; justify-content: center; }
+.otp-row { position: relative; }
+.liq-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.otp-goo { position: absolute; inset: 0; }
+/* One colour for cells and capsule, so the goo filter can melt them together */
+.otp-cell { position: absolute; top: 0; left: 0; background: #2a2a2d; }
+.otp[data-phase="ok"] .otp-cell { background: #1f3a2a; }
+.otp-slot { position: absolute; top: 0; left: 0; display: grid; place-items: center; pointer-events: none; }
+/* A PIN shows dots, not the digits */
+.otp-digit {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text);
+  animation: otp-rise 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes otp-rise { from { opacity: 0; translate: 0 6px; scale: 0.6; } }
+.otp-caret {
+  position: absolute;
+  left: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--text);
+  opacity: 0;
+  pointer-events: none;
+}
+.otp-caret[data-on="true"] { opacity: 1; animation: otp-blink 1s steps(1) 400ms infinite; }
+@keyframes otp-blink { 50% { opacity: 0; } }
+.otp-ok {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #6ee7a0;
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+}
+/* The real field: invisible, over the whole row, takes typing and paste */
+.otp-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;            /* 16px+ so iPhones don't zoom in */
+  opacity: 0.001;
+  cursor: text;
+}
+.otp-field::selection { background: transparent; }
+@media (max-width: 400px) {
+  .otp-row { transform: scale(0.88); }
+}
+
+/* ---------- _archive rows: Arc UI swipe actions (src/components/arc) ----------
+   Arc's styles read these tokens; they're mapped to this site's colours. */
+:root {
+  --foreground: var(--text);
+  --background: var(--bg);
+  --surface-raised: #202022;
+  --surface-muted: #242426;
+  --text-muted: var(--text-2);
+  --text-secondary: var(--text-2);
+  --accent: #6366f1;
+  --accent-foreground: #fff;
+  --danger: #ef4444;
+  --radius-panel: var(--radius-lg);
+  --radius-control: 14px;
+  --shadow-floating: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 14px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --tracking-body: 0;
+  --leading-body: 16px;
+  --duration-instant: 100ms;
+  --duration-fast: 150ms;
+  --duration-standard: 200ms;
+  --duration-spring: 300ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --swipe-actions-inset: 0px;
+}
+/* The row inside a swipe row: no own padding or lines (the swipe row has them) */
+.link-row.is-bare { padding: 0; border: 0; background: none; -webkit-touch-callout: none; }
+.link-row.is-bare:hover { background: none; }

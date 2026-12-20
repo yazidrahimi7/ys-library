@@ -6,8 +6,23 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "python -m http.server 5173",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "sync": "node --env-file=.env scripts/sync-notion.mjs",
     "shrink": "node --env-file=.env scripts/shrink-thumbnails.mjs"
+  },
+  "dependencies": {
+    "@radix-ui/react-dropdown-menu": "^2.3.1",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4"
   }
 }

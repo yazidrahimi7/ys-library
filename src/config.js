@@ -16,7 +16,7 @@
     button (see api/upload.js — only you can upload, with your password).
 */
 
-window.LIBRARY_CONFIG = {
+const config = {
   siteName: "Library",
 
   searchPlaceholder: 'Try "dark designs"',
@@ -86,3 +86,8 @@ window.LIBRARY_CONFIG = {
     },
   ],
 };
+
+export default config;
+export const allCategories = config.groups.flatMap((g) => g.categories);
+export const isGallery = (cat) => cat?.layout === "gallery";
+export const isLocked = (cat) => cat?.locked === true;

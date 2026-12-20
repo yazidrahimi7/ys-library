@@ -1,0 +1,60 @@
+/*
+  TOAST — a small message that slides in at the bottom (bottom right on
+  desktop) and goes away by itself after a few seconds, or with its ✕.
+  Use: const toast = useToast(); toast("Saved"); toast("Oops", { error: true });
+*/
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import Icon from "./Icon.jsx";
+
+const TOAST_MS = 4000;
+const ToastContext = createContext(() => {});
+export const useToast = () => useContext(ToastContext);
+
+export function ToastProvider({ children }) {
+  const [toasts, setToasts] = useState([]);   // { id, message, error, leaving }
+  const timer = useRef(null);
+
+  const hide = useCallback((id) => {
+    setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 300);
+  }, []);
+
+  const show = useCallback((message, { error = false } = {}) => {
+    const id = Date.now() + Math.random();
+    // One at a time: the previous one leaves as the new one arrives
+    setToasts((list) => [...list.map((t) => ({ ...t, leaving: true })), { id, message, error, leaving: false }]);
+    setTimeout(() => setToasts((list) => list.filter((t) => !t.leaving || t.id === id)), 300);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => hide(id), TOAST_MS);
+  }, [hide]);
+
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      <div className="toast-region" role="status" aria-live="polite">
+        {toasts.map((t) => <Toast key={t.id} toast={t} onClose={() => hide(t.id)} />)}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+function Toast({ toast, onClose }) {
+  const [visible, setVisible] = useState(false);
+  // Appear on the next frames, so the slide-in transition runs
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => setVisible(true)));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const cls = ["toast", toast.error && "is-error", visible && !toast.leaving && "is-visible", toast.leaving && "is-leaving"]
+    .filter(Boolean).join(" ");
+  return (
+    <div className={cls}>
+      <Icon name={toast.error ? "circle-x" : "circle-check"} className="toast-icon" />
+      <span className="toast-text">{toast.message}</span>
+      <button className="icon-btn toast-close" aria-label="Dismiss" onClick={onClose}>
+        <Icon name="x" />
+      </button>
+    </div>
+  );
+}

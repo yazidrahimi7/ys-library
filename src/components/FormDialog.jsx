@@ -1,0 +1,257 @@
+/*
+  FORM — three modes, picked by the page you're on:
+    "website" → api/submit.js adds an unpublished row in Notion
+    "upload"  → api/upload.js adds an image to the gallery (needs your password)
+    "archive" → api/archive.js adds a row to _archive (title and/or link)
+*/
+import { useEffect, useRef, useState } from "react";
+import config, { isGallery, isLocked } from "../config.js";
+import {
+  normalizeUrl, savePassword, savedPassword, shrinkImage, submitErrorFor, tagsFrom, timeFromNow, prepareCard,
+} from "../lib/cards.js";
+import { addToArchive, PinError } from "../lib/archive.js";
+import { useDialog } from "../lib/useDialog.js";
+import { useToast } from "./Toast.jsx";
+import Icon from "./Icon.jsx";
+
+const TEXT = {
+  website: { title: "Submit a website", send: "Submit", busy: "Sending…", done: "Thanks! Your suggestion was sent for review." },
+  upload: { title: "Upload a screenshot", send: "Upload", busy: "Uploading…", done: "Uploaded to the gallery" },
+  archive: { title: "Add to _archive", send: "Save", busy: "Saving…", done: "Saved to _archive" },
+};
+
+export default function FormDialog({ open, mode, activeCategory, archivePin, onClose, onUploaded, onArchived, onPinChanged }) {
+  const ref = useRef(null);
+  const form = useRef(null);
+  const titleRef = useRef(null);
+  const toast = useToast();
+  const [message, setMessage] = useState({ text: "", error: false });
+  const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState(null);       // { file, url } in upload mode
+  const [tags, setTags] = useState([]);
+  const [askPassword, setAskPassword] = useState(!savedPassword());
+  const [quota, setQuota] = useState(null);
+  useDialog(ref, open, onClose);
+
+  // Fresh form each time it opens
+  useEffect(() => {
+    if (!open) return;
+    form.current.reset();
+    setMessage({ text: "", error: false });
+    setPicked(null);
+    setTags([]);
+    setAskPassword(!savedPassword());
+    if (mode === "website") {
+      if (activeCategory && !isGallery(activeCategory) && !isLocked(activeCategory)) form.current.type.value = activeCategory.name;
+      form.current.url.focus();
+      loadQuota().then(setQuota);
+    } else {
+      // The title, not the ✕ (focus ring) or an input (phone keyboard)
+      titleRef.current?.focus();
+    }
+  }, [open, mode, activeCategory]);
+
+  // Free the image preview when it changes
+  useEffect(() => () => picked && URL.revokeObjectURL(picked.url), [picked]);
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form.current));
+    setBusy(true);
+    setMessage({ text: "", error: false });
+    try {
+      if (mode === "archive") {
+        const title = (data.archiveTitle || "").trim();
+        const url = normalizeUrl(data.archiveUrl);
+        if (!title && !url) throw new Error("Add a title or a link.");
+        try {
+          onArchived(await addToArchive(archivePin, { title, url }));
+        } catch (err) {
+          if (err instanceof PinError) onPinChanged();
+          throw err;
+        }
+      } else if (mode === "upload") {
+        onUploaded(await uploadImage(picked?.file, data.password || savedPassword(), tagsFrom(data.tags || ""), () => setAskPassword(true)));
+      } else {
+        await submitWebsite(data);
+      }
+      onClose();
+      toast(TEXT[mode].done);
+    } catch (err) {
+      setMessage({ text: err.message || "Something went wrong. Please try again.", error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const t = TEXT[mode];
+  return (
+    <dialog className="dialog" ref={ref} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      <form ref={form} noValidate onSubmit={onSubmit}>
+        <div className="dialog-header">
+          <div className="dialog-head">
+            <h3 tabIndex={-1} ref={titleRef}>{t.title}</h3>
+            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
+          </div>
+          {mode === "website" && <p className="dialog-note">Submissions are reviewed before they appear on the site.</p>}
+          {mode === "upload" && <p className="dialog-note">Images are shrunk before uploading and appear in the gallery right away.</p>}
+        </div>
+
+        <div className="dialog-body">
+          {mode === "upload" && (
+            <>
+              <div className="field">
+                <span>Image *</span>
+                <label className="image-pick">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      setPicked(file ? { file, url: URL.createObjectURL(file) } : null);
+                    }}
+                  />
+                  {picked ? (
+                    <img src={picked.url} alt="" />
+                  ) : (
+                    <span className="image-pick-hint"><Icon name="image" /> Tap to choose a screenshot</span>
+                  )}
+                </label>
+              </div>
+              <div className="field">
+                <label htmlFor="tags-input">Tags</label>
+                <input
+                  type="text"
+                  id="tags-input"
+                  name="tags"
+                  placeholder="e.g. onboarding, fintech, dark mode"
+                  autoComplete="off"
+                  onChange={(e) => setTags(tagsFrom(e.target.value))}
+                />
+                <div className="tag-list" aria-live="polite">{tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
+              </div>
+              {/* Only asked once; the browser remembers it afterwards */}
+              {askPassword && (
+                <label className="field">
+                  <span>Password</span>
+                  <input type="password" name="password" autoComplete="current-password" />
+                </label>
+              )}
+            </>
+          )}
+
+          {mode === "archive" && (
+            <>
+              <label className="field">
+                <span>Title</span>
+                <input name="archiveTitle" type="text" maxLength={200} autoComplete="off" />
+              </label>
+              <label className="field">
+                <span>URL</span>
+                <input name="archiveUrl" type="url" inputMode="url" maxLength={1000} autoComplete="off" />
+              </label>
+            </>
+          )}
+
+          {mode === "website" && (
+            <>
+              <label className="field">
+                <span>Website URL *</span>
+                <input name="url" type="url" placeholder="https://example.com" maxLength={500} />
+              </label>
+              <label className="field">
+                <span>Title</span>
+                <input name="title" type="text" placeholder="Leave empty to use the domain name" maxLength={100} />
+              </label>
+              <label className="field">
+                <span>Description</span>
+                <textarea name="description" rows={2} placeholder="What makes it great?" maxLength={300} />
+              </label>
+              <label className="field">
+                <span>Category</span>
+                <select name="type">
+                  {config.groups.map((group) => {
+                    const cats = group.categories.filter((c) => !isGallery(c) && !isLocked(c));
+                    return cats.length ? (
+                      <optgroup label={group.name} key={group.name}>
+                        {cats.map((c) => <option value={c.name} key={c.id}>{c.name}</option>)}
+                      </optgroup>
+                    ) : null;
+                  })}
+                </select>
+              </label>
+              <label className="field">
+                <span>Thumbnail image link (optional)</span>
+                <input name="thumbnail" type="url" placeholder="https://example.com/image.png" maxLength={500} />
+                {/* Shown only when screenshots are running low */}
+                {quota?.low && (
+                  <span className="quota-note">
+                    <Icon name="info" />
+                    <span>{quotaText(quota)}</span>
+                  </span>
+                )}
+              </label>
+              {/* Spam trap: hidden from people, bots tend to fill it in */}
+              <label className="trap" aria-hidden="true">
+                Company <input name="company" type="text" tabIndex={-1} autoComplete="off" />
+              </label>
+            </>
+          )}
+
+          <p className={"form-message" + (message.error ? " is-error" : "")} role="status">{message.text}</p>
+        </div>
+
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t.busy : t.send}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+async function submitWebsite(data) {
+  data.url = normalizeUrl(data.url);
+  if (data.thumbnail) data.thumbnail = normalizeUrl(data.thumbnail);
+  if (!data.url) throw new Error("Please enter the website link.");
+  const res = await fetch("/api/submit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const reply = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
+}
+
+async function uploadImage(file, password, tags, onWrongPassword) {
+  if (!file) throw new Error("Please choose an image.");
+  if (!password) throw new Error("Please enter your password.");
+  const image = await shrinkImage(file);
+  const res = await fetch("/api/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Upload-Password": password },
+    body: JSON.stringify({ image, tags }),
+  });
+  const reply = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    savePassword("");          // forget a wrong password and ask again
+    onWrongPassword();
+    throw new Error("That password isn't right.");
+  }
+  if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
+  savePassword(password);
+  return prepareCard(reply.card);
+}
+
+// Screenshots left today (api/quota.js); checked once per visit
+let quotaRequest = null;
+function loadQuota() {
+  quotaRequest ||= fetch("/api/quota").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return quotaRequest;
+}
+function quotaText(quota) {
+  const back = quota.resetAt ? ` They're back ${timeFromNow(quota.resetAt)}.` : "";
+  return quota.out
+    ? `Preview screenshots are paused for today, so your submission's image will be added later.${back}`
+    : `Only ${quota.remaining} preview screenshot${quota.remaining === 1 ? "" : "s"} left today — images for new submissions may be added later.`;
+}

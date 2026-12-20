@@ -23,9 +23,9 @@ try {
     databaseId: process.env.NOTION_DATABASE_ID,
   });
 
-  await mkdir(new URL("../data/", import.meta.url), { recursive: true });
+  await mkdir(new URL("../public/data/", import.meta.url), { recursive: true });
   await writeFile(
-    new URL("../data/cms.json", import.meta.url),
+    new URL("../public/data/cms.json", import.meta.url),
     JSON.stringify({ syncedAt: new Date().toISOString(), cards }, null, 2) + "\n"
   );
   console.log(`Saved ${cards.length} published card(s) to data/cms.json`);

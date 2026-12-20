@@ -1,9 +1,19 @@
 {
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "functions": {
-    "api/thumb.js": { "maxDuration": 60 },
-    "api/recapture.js": { "maxDuration": 60 }
+    "api/thumb.js": {
+      "maxDuration": 60
+    },
+    "api/recapture.js": {
+      "maxDuration": 60
+    }
   },
   "crons": [
-    { "path": "/api/recapture", "schedule": "0 6 * * *" }
+    {
+      "path": "/api/recapture",
+      "schedule": "0 6 * * *"
+    }
   ]
 }

@@ -1,0 +1,39 @@
+/*
+  Lucide icons (https://lucide.dev/icons). <Icon name="arrow-up-right" />
+  Only the icons below are bundled; add one here to use it.
+*/
+import {
+  ArrowRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX,
+  Delete, Image, Info, Lock, LockOpen, Maximize2, Menu, Plus, Search, Type, X,
+} from "lucide-react";
+
+const ICONS = {
+  "arrow-right": ArrowRight,
+  "arrow-up-right": ArrowUpRight,
+  "chevron-down": ChevronDown,
+  "chevron-left": ChevronLeft,
+  "chevron-right": ChevronRight,
+  "circle-check": CircleCheck,
+  "circle-x": CircleX,
+  delete: Delete,
+  image: Image,
+  info: Info,
+  lock: Lock,
+  "lock-open": LockOpen,
+  "maximize-2": Maximize2,
+  menu: Menu,
+  plus: Plus,
+  search: Search,
+  type: Type,
+  x: X,
+};
+
+export default function Icon({ name, className = "" }) {
+  const Svg = ICONS[name];
+  if (!Svg) {
+    console.warn(`No icon named "${name}" in src/components/Icon.jsx`);
+    return null;
+  }
+  // "icon icon-<name>" keeps the sizes set in styles.css
+  return <Svg className={`icon icon-${name} ${className}`.trim()} aria-hidden="true" />;
+}

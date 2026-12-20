@@ -1,0 +1,55 @@
+/*
+  IMAGE VIEWER — one gallery image enlarged, with previous / next.
+*/
+import { useEffect, useRef } from "react";
+import { displayTitle } from "../lib/cards.js";
+import { useDialog } from "../lib/useDialog.js";
+import Icon from "./Icon.jsx";
+
+export default function Lightbox({ viewer, onChange, onClose }) {
+  const ref = useRef(null);
+  const figure = useRef(null);
+  const open = Boolean(viewer);
+  useDialog(ref, open, onClose);
+
+  // Focus the image, not the ✕ (which would show a focus ring)
+  useEffect(() => { if (open) figure.current?.focus(); }, [open]);
+
+  const items = viewer?.items || [];
+  const n = items.length;
+  const index = viewer ? ((viewer.index % n) + n) % n : 0;   // wrap around at either end
+  const item = items[index];
+  const go = (i) => onChange({ items, index: ((i % n) + n) % n });
+
+  return (
+    <dialog
+      className={"lightbox" + (n < 2 ? " is-single" : "")}
+      ref={ref}
+      aria-label="Image viewer"
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") go(index - 1);
+        if (e.key === "ArrowRight") go(index + 1);
+      }}
+      // Clicking the dark area around the image closes it
+      onClick={(e) => {
+        if (e.target === ref.current || e.target === figure.current) onClose();
+      }}
+    >
+      <button className="icon-btn lightbox-close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
+      <button className="icon-btn lightbox-nav lightbox-prev" aria-label="Previous image" onClick={() => go(index - 1)}><Icon name="chevron-left" /></button>
+      <figure className="lightbox-figure" tabIndex={-1} ref={figure}>
+        {item && <img src={item.thumbnail} alt={displayTitle(item.title)} />}
+        <figcaption>
+          {/* Gallery images show only their tags (their title is just an automatic
+              "Screenshot <date>"); anything else shows its title and description */}
+          {item?.tags?.length ? (
+            <div className="tag-list">{item.tags.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
+          ) : item?.url ? (
+            [displayTitle(item.title), item.description].filter(Boolean).join(" — ")
+          ) : null}
+        </figcaption>
+      </figure>
+      <button className="icon-btn lightbox-nav lightbox-next" aria-label="Next image" onClick={() => go(index + 1)}><Icon name="chevron-right" /></button>
+    </dialog>
+  );
+}

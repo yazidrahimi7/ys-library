@@ -3,29 +3,35 @@
 A design inspiration library: website cards sorted by category, managed in Notion.
 Live at https://ylibrary.vercel.app
 
-Plain HTML, CSS and JavaScript — **no framework, no build step, no install.**
-Open the files in any editor (VS Code, Notepad++, etc.), change something, refresh the browser.
+Built with **React + Vite**, with Tailwind and Motion available for new components
+(e.g. ones copied from 21st.dev). The serverless functions in `api/` run on Vercel.
 
 ## Run it locally
 
 ```bash
-npm start
+npm install
+npm run dev
 ```
 
-Then open http://localhost:5173. (Needs Python. Double-clicking `index.html` also
-works, but then the cards can't load.)
+Then open http://localhost:5173. The page reloads by itself when you save a file.
 
-Locally there's no API, so the site shows the saved copy in `data/cms.json`, and the
-Submit form says it only works on the live site.
+Locally, `/api/...` is passed on to the **live site** (see `vite.config.js`), so you
+see the real cards. Forms sent from the local site (Submit, Upload, _archive) are real too.
+If the live site can't be reached, it falls back to the saved copy in `public/data/cms.json`.
+
+`npm run build` makes the finished site in `dist/` (Vercel does this on every deploy).
 
 ## Files
 
 | File | What it does | Edit it to… |
 |---|---|---|
-| `js/config.js` | Site text, search placeholder, **categories and sidebar groups** | add/rename categories, change text |
-| `css/styles.css` | All styling. Colors, font and sizes are at the top (`:root`) | change colors, fonts, spacing, cards per row |
-| `index.html` | Page structure and the Submit form | add fields or sections |
-| `js/app.js` | Sidebar, Featured/category sections, search, Submit form | change behavior (e.g. `PREVIEW_COUNT`) |
+| `src/config.js` | Site text, search placeholder, **categories and sidebar groups** | add/rename categories, change text |
+| `src/styles.css` | All styling. Colors, font and sizes are at the top (`:root`) | change colors, fonts, spacing, cards per row |
+| `src/App.jsx` | Pages: All, a category, search, _archive (`PREVIEW_COUNT`, `SKELETON_DELAY`) | change what a page shows |
+| `src/components/` | Sidebar, search bar, cards, forms, PIN pad, image viewer, toast, swipe-to-delete | change one part of the page |
+| `src/lib/` | Loading/sorting/searching cards, `_archive` requests | change card rules |
+| `index.html` | The page shell: title, favicons, fonts | — |
+| `public/` | Fonts, icons, images and `data/cms.json`, served as they are | swap images |
 | `lib/notion.js` | Reads and adds rows in Notion (used by the files below) | change Notion column names (`PROPS` at the top) |
 | `api/cards.js` | Live Notion cards on Vercel (`/api/cards`) | cache time (`CACHE_SECONDS`) |
 | `api/submit.js` | Adds visitor submissions to Notion, unpublished (`/api/submit`) | length limits (`LIMITS`) |
@@ -38,8 +44,8 @@ Submit form says it only works on the live site.
 | `api/recapture.js` | Daily catch-up for cards still missing an image | time budget |
 | `api/upload.js` | Your image uploads to the Screenshots gallery (`/api/upload`) | gallery tag (`GALLERY_TYPE`) |
 | `api/archive.js` | The private `_archive` folder, behind a 6-digit PIN (`/api/archive`) | length limits (`LIMITS`) |
-| `scripts/sync-notion.mjs` | Saves Notion cards to `data/cms.json` (`npm run sync`) | — |
-| `data/cms.json` | Saved copy of the Notion cards, used locally and as backup | don't edit by hand |
+| `scripts/sync-notion.mjs` | Saves Notion cards to `public/data/cms.json` (`npm run sync`) | — |
+| `public/data/cms.json` | Saved copy of the Notion cards, used as a backup | don't edit by hand |
 
 ## Pages
 
@@ -50,8 +56,8 @@ Submit form says it only works on the live site.
 - **Search**: type in the search bar to search titles, descriptions, links and
   categories across all cards. `Esc` clears it.
 
-Icons are from [Lucide](https://lucide.dev/icons): write `<i data-lucide="name"></i>`
-in the HTML, or `icon("name")` in `js/app.js`.
+Icons are from [Lucide](https://lucide.dev/icons) (`lucide-react`): add the icon to the
+list in `src/components/Icon.jsx`, then use `<Icon name="name" />`.
 
 ## Cards from Notion (headless CMS)
 
@@ -68,7 +74,7 @@ Cards are managed in the **library CMS** Notion database.
 | `url` | Where the card links (opens in a new tab). `https://` is added if missing |
 | `thumbnail` | Image link for the card. Leave empty to get an automatic screenshot |
 | `description` | Card description |
-| `type` | Categories the card appears in (tag names must match the sidebar names in `js/config.js`). Add the **Featured** tag to also show it in the Featured row, or the **More** tag to list it at the bottom of the All page |
+| `type` | Categories the card appears in (tag names must match the sidebar names in `src/config.js`). Add the **Featured** tag to also show it in the Featured row, or the **More** tag to list it at the bottom of the All page |
 | `Published` | Only checked rows appear on the site |
 | `tags` | Optional. Free-form tags for gallery images, filled by the Upload form |
 | `order` | Optional Number column. Position: 1 first, 2 second… Empty = after numbered cards |
@@ -112,9 +118,9 @@ with access to **only** `ys-library-assets` and **Contents: Read and write**. In
 
 ## Screenshots gallery
 
-The **Screenshots** category (`layout: "gallery"` in `js/config.js`) shows images in a
+The **Screenshots** category (`layout: "gallery"` in `src/config.js`) shows images in a
 masonry layout — 4 columns on desktop, 3 on tablet, 2 on phones (`--gallery-columns` in
-`css/styles.css`). Click an image to view it enlarged; use the arrows or ←/→ keys to browse.
+`src/styles.css`). Click an image to view it enlarged; use the arrows or ←/→ keys to browse.
 
 **Uploading (only you):** on the Screenshots page the Submit button becomes **Upload**.
 Choose an image, add tags separated by commas (e.g. `onboarding, fintech, dark mode`), and enter your password (asked once;
@@ -156,7 +162,7 @@ the PIN in the code — this repo is public.
 ## Loading
 
 If cards take more than ¼ second to load, grey shimmering placeholders show in their
-place (`SKELETON_DELAY` in `js/app.js`). Each image also shimmers until it has loaded.
+place (`SKELETON_DELAY` in `src/App.jsx`). Each image also shimmers until it has loaded.
 
 ## Visitor submissions
 
@@ -188,12 +194,13 @@ npm run sync
 
 ## Deploy to Vercel
 
-No build step: Vercel serves the files as they are, plus `api/` as functions.
-Every push to the `main` branch on GitHub redeploys the site.
+Vercel builds the site (`npm run build` → `dist/`, set in `vercel.json`) and runs
+`api/` as functions. Every push to the `main` branch on GitHub redeploys the site;
+pushing another branch gives it its own preview link.
 
 1. Put this folder on GitHub (`.env` is excluded by `.gitignore`).
 2. On https://vercel.com → **Add New… → Project** → import the repo.
-   Framework Preset: **Other**. Leave Build and Output settings empty.
+   Build settings come from `vercel.json`, so leave them as they are.
 3. Before clicking Deploy, open **Environment Variables** and add:
    - `NOTION_TOKEN` = your integration secret
    - `NOTION_DATABASE_ID` = `4b24498e05e045868c51a9458593651d`

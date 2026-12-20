@@ -1,0 +1,273 @@
+/*
+  APP — page state and what shows where.
+  Pages come from the address: #all, #web, #figma… (see src/config.js).
+*/
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import config, { allCategories, isGallery, isLocked } from "./config.js";
+import { cardsFor, hasTag, isFeatured, loadCards, matches, sortCards } from "./lib/cards.js";
+import { deleteFromArchive } from "./lib/archive.js";
+import Sidebar from "./components/Sidebar.jsx";
+import Topbar from "./components/Topbar.jsx";
+import { CardGrid, EmptyState, LinkList, Masonry, SectionHead, Skeleton } from "./components/Cards.jsx";
+import FormDialog from "./components/FormDialog.jsx";
+import PinDialog from "./components/PinDialog.jsx";
+import Lightbox from "./components/Lightbox.jsx";
+import { useToast } from "./components/Toast.jsx";
+
+// How many cards each category shows on the "All" page before "View all"
+const PREVIEW_COUNT = 8;
+// Show the loading skeleton only if cards take longer than this (ms)
+const SKELETON_DELAY = 250;
+
+const idFromHash = () => {
+  const id = location.hash.slice(1);
+  return allCategories.some((c) => c.id === id) ? id : "all";
+};
+const groupOf = (id) => config.groups.find((g) => g.categories.some((c) => c.id === id));
+
+export default function App() {
+  const toast = useToast();
+  const [cards, setCards] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(false);
+  const [activeId, setActiveId] = useState(idFromHash);
+  const [query, setQuery] = useState("");
+  const [openGroups, setOpenGroups] = useState(() => {
+    const open = new Set(config.groups.filter((g) => g.open).map((g) => g.name));
+    const g = groupOf(idFromHash());
+    if (g) open.add(g.name);
+    return open;
+  });
+  // The locked folder (_archive): its PIN once entered, and its rows.
+  // Kept in memory only, so it locks again on reload or when you leave.
+  const [archive, setArchive] = useState({ pin: "", cards: [] });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [viewer, setViewer] = useState(null);   // { items, index } in the image viewer
+
+  const active = allCategories.find((c) => c.id === activeId);
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
+  const locked = isLocked(active) && !archive.pin;
+  const mode = isGallery(active) ? "upload" : isLocked(active) ? "archive" : "website";
+  const ctaLabel = { upload: "Upload", archive: "Add", website: "Submit" }[mode];
+  const ctaAria = { upload: "Upload a screenshot", archive: "Add to _archive", website: "Submit a website" }[mode];
+
+  // Load the cards; show grey placeholders if that takes a moment
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSkeleton(true), SKELETON_DELAY);
+    loadCards().then((list) => {
+      clearTimeout(timer);
+      setCards(list);
+      setLoaded(true);
+    });
+    return () => clearTimeout(timer);
+  }, []);
+
+  const lock = useCallback(() => {
+    setArchive({ pin: "", cards: [] });
+    setFormOpen((open) => (open && mode === "archive" ? false : open));
+  }, [mode]);
+
+  // Address changes: switch page, open its group, scroll to the top.
+  // Leaving _archive locks it again.
+  useEffect(() => {
+    const onHash = () => {
+      const id = idFromHash();
+      const byId = (x) => allCategories.find((c) => c.id === x);
+      if (isLocked(byId(activeRef.current)) && !isLocked(byId(id))) lock();
+      setActiveId(id);
+      const g = groupOf(id);
+      if (g) setOpenGroups((s) => (s.has(g.name) ? s : new Set(s).add(g.name)));
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [lock]);
+
+  // On a locked page without the PIN: ask for it
+  useEffect(() => { if (locked) setPinOpen(true); }, [locked, activeId]);
+
+  // Switching to another tab or app, or closing the page, locks _archive too
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") lock();
+      else if (isLocked(allCategories.find((c) => c.id === idFromHash()))) setPinOpen(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [lock]);
+
+  const goTo = (id) => {
+    setSidebarOpen(false);
+    setQuery("");
+    if (location.hash !== "#" + id) location.hash = id;
+  };
+  const toggleGroup = (name) =>
+    setOpenGroups((s) => {
+      const next = new Set(s);
+      next.has(name) ? next.delete(name) : next.add(name);
+      return next;
+    });
+  const openForm = () => { setSidebarOpen(false); setFormOpen(true); };
+  // To add a sound when the sidebar opens: put the file in public/sounds/
+  // and call playSound("name") from src/lib/sound.js here
+  const openSidebar = () => setSidebarOpen(true);
+  const openImage = (items, index) => setViewer({ items, index });
+
+  // Delete: hide the row at once, then untick "Published" in Notion.
+  // If that fails, the row comes back.
+  const removeFromArchive = async (item) => {
+    setArchive((a) => ({ ...a, cards: a.cards.filter((c) => c !== item) }));
+    try {
+      await deleteFromArchive(archive.pin, item.id);
+      toast("Deleted from _archive");
+    } catch (err) {
+      setArchive((a) => ({ ...a, cards: [...a.cards, item] }));
+      toast(`Couldn't delete: ${err.message}`, { error: true });
+    }
+  };
+
+  // The page title in the browser tab
+  useEffect(() => {
+    document.title = query ? `Search · ${config.siteName}` : active ? `${active.name} · ${config.siteName}` : config.siteName;
+  }, [query, active]);
+
+  const content = useMemo(() => {
+    if (!loaded) {
+      return showSkeleton ? <Skeleton sections={activeId === "all" ? 2 : 1} gallery={isGallery(active)} /> : null;
+    }
+    const emptyAction = (label) => ({ label, icon: "plus", onClick: openForm });
+
+    // Search results
+    if (query) {
+      const results = sortCards(cards.filter((c) => matches(c, query)));
+      return (
+        <section className="section">
+          <SectionHead title={`Results for “${query}”`} note={`${results.length} result${results.length === 1 ? "" : "s"}`} />
+          {results.length
+            ? <CardGrid cards={results} onOpenImage={openImage} />
+            : <EmptyState title="No results" text="Nothing matches your search. Try another word." />}
+        </section>
+      );
+    }
+
+    // "All": Featured + a preview of every category + "More" list at the bottom
+    if (activeId === "all") {
+      const featured = sortCards(cards.filter(isFeatured));
+      const more = sortCards(cards.filter((c) => hasTag(c, config.moreTag) && c.url));
+      return (
+        <>
+          {featured.length > 0 && (
+            <section className="section"><SectionHead title="Featured" /><CardGrid cards={featured} onOpenImage={openImage} /></section>
+          )}
+          {allCategories.map((cat) => {
+            if (isGallery(cat) || isLocked(cat)) return null;   // own page only
+            const list = cardsFor(cards, cat.id);
+            if (!list.length) return null;
+            return (
+              <section className="section" key={cat.id}>
+                <SectionHead title={cat.name} viewAll={list.length > PREVIEW_COUNT ? cat.id : null} />
+                <CardGrid cards={list.slice(0, PREVIEW_COUNT)} onOpenImage={openImage} />
+              </section>
+            );
+          })}
+          {more.length > 0 && (
+            <section className="section"><SectionHead title={config.moreHeading} /><LinkList items={more} /></section>
+          )}
+          {!cards.length && (
+            <section className="section">
+              <SectionHead title="All" />
+              <EmptyState title="Nothing here yet" text="New finds will show up here." action={emptyAction("Suggest a website")} />
+            </section>
+          )}
+        </>
+      );
+    }
+
+    // The locked folder: a list once unlocked, otherwise a "locked" note
+    if (isLocked(active)) {
+      const list = sortCards(archive.cards);
+      return (
+        <section className="section">
+          <SectionHead title={active.name} />
+          {archive.pin ? (
+            list.length
+              ? <LinkList items={list} onDelete={removeFromArchive} />
+              : <EmptyState title={`Nothing in ${active.name} yet`} text="Things you add will show up here." action={emptyAction("Add")} />
+          ) : (
+            <EmptyState title="This folder is locked" text="Enter your PIN to open it." icon="lock" action={{ label: "Enter PIN", icon: "lock", onClick: () => setPinOpen(true) }} />
+          )}
+        </section>
+      );
+    }
+
+    // One category
+    const list = cardsFor(cards, active.id);
+    const gallery = isGallery(active);
+    return (
+      <section className="section">
+        <SectionHead title={active.name} />
+        {list.length === 0 ? (
+          <EmptyState
+            title={`Nothing in ${active.name} yet`}
+            text={gallery ? "Uploaded screenshots will show up here." : "New finds will show up here."}
+            action={emptyAction(gallery ? "Upload a screenshot" : "Suggest a website")}
+          />
+        ) : gallery ? (
+          <Masonry items={list} onOpenImage={openImage} />
+        ) : (
+          <CardGrid cards={list} onOpenImage={openImage} />
+        )}
+      </section>
+    );
+  }, [loaded, showSkeleton, query, cards, activeId, active, archive]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="app">
+      <Sidebar
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        activeId={activeId}
+        query={query}
+        openGroups={openGroups}
+        onToggleGroup={toggleGroup}
+        onGo={goTo}
+        unlocked={Boolean(archive.pin)}
+        ctaLabel={ctaLabel}
+        onSubmit={openForm}
+      />
+
+      <main className="main">
+        <Topbar
+          query={query}
+          onQuery={setQuery}
+          onMenu={openSidebar}
+          onSubmit={openForm}
+          submitLabel={ctaAria}
+          ctaLabel={ctaLabel}
+          page={query ? "Search" : active?.name || "All"}
+        />
+        <div id="content">{content}</div>
+      </main>
+
+      <FormDialog
+        open={formOpen}
+        mode={mode}
+        activeCategory={active}
+        archivePin={archive.pin}
+        onClose={() => setFormOpen(false)}
+        onUploaded={(card) => setCards((list) => [...list, card])}
+        onArchived={(card) => setArchive((a) => ({ ...a, cards: [...a.cards, card] }))}
+        onPinChanged={() => setArchive({ pin: "", cards: [] })}
+      />
+      <PinDialog
+        open={pinOpen}
+        onClose={() => setPinOpen(false)}
+        onUnlock={(pin, list) => { setArchive({ pin, cards: list }); setPinOpen(false); }}
+      />
+      <Lightbox viewer={viewer} onChange={setViewer} onClose={() => setViewer(null)} />
+    </div>
+  );
+}
