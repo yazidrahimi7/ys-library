@@ -1,6 +1,6 @@
 /*
   PIN SCREEN — opens the locked folder (_archive) with a 6-digit PIN.
-  The six cells (Otp.tsx) take typing, paste and the phone's number pad.
+  The six cells (Otp.tsx) take the on-screen keypad, typing and paste.
   A right PIN fuses the cells into "Unlocked"; a wrong one shivers and empties.
 */
 import { useEffect, useRef, useState } from "react";
@@ -49,6 +49,7 @@ export default function PinDialog({ open, onClose, onUnlock }) {
             key={round}
             length={PIN_LENGTH}
             autoFocus
+            keypad
             verify={verify}
             onDone={(pin) => onUnlock(pin, result.current || [])}
             onReject={(err) => setText({ message: err?.message || "Wrong PIN. Try again.", error: true })}

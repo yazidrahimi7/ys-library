@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Delete } from "lucide-react";
 
 /* ══ One-time code (the _archive PIN) ═════════════════════
    From the code you pasted, with three changes for the site:
@@ -87,6 +87,8 @@ export function Otp({
   /* label inside the capsule */
   doneLabel = "Unlocked",
   autoFocus = false,
+  /* show an on-screen number pad under the cells */
+  keypad = false,
 }: {
   length?: number;
   corner?: number;
@@ -95,6 +97,7 @@ export function Otp({
   onReject?: (error?: unknown) => void;
   doneLabel?: string;
   autoFocus?: boolean;
+  keypad?: boolean;
 }) {
   const n = length === 4 ? 4 : 6;
   const r = clamp(corner, 0, H / 2);
@@ -222,6 +225,16 @@ export function Otp({
     );
   };
 
+  /* ── the number pad ───────────────────────────────────────
+     Feeds the same onChange as typing, so a tap and a key press
+     are one path. On touch screens the hidden field asks for no
+     system keyboard, so only the pad shows. */
+  const touch = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+  const press = (digit: string) => onChange(live.current.code + digit);
+  const back = () => { if (phase === "type") setCode((c) => c.slice(0, -1)); };
+  /* tapping a key keeps focus (and the caret) in the field */
+  const keep = (e: { preventDefault: () => void }) => e.preventDefault();
+
   /* ── where everything is this frame ──────────────────────── */
   const now = performance.now();
   const raw = merge.current.m;
@@ -335,7 +348,7 @@ export function Otp({
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
-          inputMode="numeric"
+          inputMode={keypad && touch ? "none" : "numeric"}
           type="text"
           autoComplete="off"
           /* a PIN box is not a login: keep password managers out of it */
@@ -349,6 +362,18 @@ export function Otp({
         />
       </div>
       {goo}
+      {keypad && (
+        <div className="otp-keys" role="group" aria-label="Number pad">
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+            <button key={d} type="button" className="otp-key" onPointerDown={keep} onClick={() => press(d)} disabled={phase !== "type"}>{d}</button>
+          ))}
+          <span aria-hidden="true" />
+          <button type="button" className="otp-key" onPointerDown={keep} onClick={() => press("0")} disabled={phase !== "type"}>0</button>
+          <button type="button" className="otp-key otp-key-back" aria-label="Delete" onPointerDown={keep} onClick={back} disabled={phase !== "type" || !code}>
+            <Delete size={22} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

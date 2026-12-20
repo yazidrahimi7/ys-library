@@ -47,6 +47,24 @@ If the live site can't be reached, it falls back to the saved copy in `public/da
 | `scripts/sync-notion.mjs` | Saves Notion cards to `public/data/cms.json` (`npm run sync`) | — |
 | `public/data/cms.json` | Saved copy of the Notion cards, used as a backup | don't edit by hand |
 
+## Adding uiarc.dev components
+
+The project is set up for the shadcn command with the **@uiarc** registry
+(`components.json`), so a free [uiarc.dev](https://uiarc.dev/components) component installs with:
+
+```bash
+npx shadcn@latest add @uiarc/button
+```
+
+Files land in `src/components/arc/` and are used like any component:
+`import { Button } from "@/components/arc/button/button";` (`@/` means `src/`).
+
+- uiarc's shared tokens are in `src/components/arc/foundation.css`, loaded in `src/main.jsx`
+  before `src/styles.css`. The page is `data-theme="dark"`, and the site's own colours in
+  `src/styles.css` win where names overlap (`--surface`, `--border`, `--danger`…).
+- Free items are MIT (see `src/components/arc/LICENSE.txt`); Pro items need a uiarc Pro account.
+- Don't run `shadcn init`: it would rewrite `src/styles.css`. `components.json` is already there.
+
 ## Pages
 
 - **All** (`#all`): a **Featured** row (cards tagged `Featured` in Notion), then up to

@@ -13,6 +13,7 @@ import { addToArchive, PinError } from "../lib/archive.js";
 import { useDialog } from "../lib/useDialog.js";
 import { useToast } from "./Toast.jsx";
 import Icon from "./Icon.jsx";
+import { FormField } from "@/components/arc/form-field/form-field";
 
 const TEXT = {
   website: { title: "Submit a website", send: "Submit", busy: "Sending…", done: "Thanks! Your suggestion was sent for review." },
@@ -100,75 +101,69 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
         <div className="dialog-body">
           {mode === "upload" && (
             <>
-              <div className="field">
-                <span>Image *</span>
-                <label className="image-pick">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const file = e.target.files[0];
-                      setPicked(file ? { file, url: URL.createObjectURL(file) } : null);
-                    }}
-                  />
-                  {picked ? (
-                    <img src={picked.url} alt="" />
-                  ) : (
-                    <span className="image-pick-hint"><Icon name="image" /> Tap to choose a screenshot</span>
-                  )}
-                </label>
-              </div>
-              <div className="field">
-                <label htmlFor="tags-input">Tags</label>
+              <FormField label="Image" required>
+                {(control) => (
+                  <label className="image-pick" htmlFor={control.id}>
+                    <input
+                      {...control}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files[0];
+                        setPicked(file ? { file, url: URL.createObjectURL(file) } : null);
+                      }}
+                    />
+                    {picked ? (
+                      <img src={picked.url} alt="" />
+                    ) : (
+                      <span className="image-pick-hint"><Icon name="image" /> Tap to choose a screenshot</span>
+                    )}
+                  </label>
+                )}
+              </FormField>
+              <FormField label="Tags" optional hint="Separate tags with commas">
                 <input
                   type="text"
-                  id="tags-input"
                   name="tags"
                   placeholder="e.g. onboarding, fintech, dark mode"
                   autoComplete="off"
                   onChange={(e) => setTags(tagsFrom(e.target.value))}
                 />
-                <div className="tag-list" aria-live="polite">{tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
-              </div>
+              </FormField>
+              <div className="tag-list" aria-live="polite">{tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
               {/* Only asked once; the browser remembers it afterwards */}
               {askPassword && (
-                <label className="field">
-                  <span>Password</span>
+                <FormField label="Password" required hint="Asked once; this browser remembers it">
                   <input type="password" name="password" autoComplete="current-password" />
-                </label>
+                </FormField>
               )}
             </>
           )}
 
+          {/* Both optional, with no markers or hints (as asked) */}
           {mode === "archive" && (
             <>
-              <label className="field">
-                <span>Title</span>
+              <FormField label="Title">
                 <input name="archiveTitle" type="text" maxLength={200} autoComplete="off" />
-              </label>
-              <label className="field">
-                <span>URL</span>
+              </FormField>
+              <FormField label="URL">
                 <input name="archiveUrl" type="url" inputMode="url" maxLength={1000} autoComplete="off" />
-              </label>
+              </FormField>
             </>
           )}
 
           {mode === "website" && (
             <>
-              <label className="field">
-                <span>Website URL *</span>
+              <FormField label="Website URL" required>
                 <input name="url" type="url" placeholder="https://example.com" maxLength={500} />
-              </label>
-              <label className="field">
-                <span>Title</span>
-                <input name="title" type="text" placeholder="Leave empty to use the domain name" maxLength={100} />
-              </label>
-              <label className="field">
-                <span>Description</span>
-                <textarea name="description" rows={2} placeholder="What makes it great?" maxLength={300} />
-              </label>
-              <label className="field">
-                <span>Category</span>
+              </FormField>
+              <FormField label="Title" optional hint="Leave empty to use the domain name">
+                <input name="title" type="text" maxLength={100} />
+              </FormField>
+              <FormField label="Description" optional maxLength={300}>
+                <textarea name="description" rows={2} placeholder="What makes it great?" />
+              </FormField>
+              <FormField label="Category">
                 <select name="type">
                   {config.groups.map((group) => {
                     const cats = group.categories.filter((c) => !isGallery(c) && !isLocked(c));
@@ -179,18 +174,11 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
                     ) : null;
                   })}
                 </select>
-              </label>
-              <label className="field">
-                <span>Thumbnail image link (optional)</span>
+              </FormField>
+              {/* The quota note shows only when screenshots are running low */}
+              <FormField label="Thumbnail image link" optional hint={quota?.low ? quotaText(quota) : undefined}>
                 <input name="thumbnail" type="url" placeholder="https://example.com/image.png" maxLength={500} />
-                {/* Shown only when screenshots are running low */}
-                {quota?.low && (
-                  <span className="quota-note">
-                    <Icon name="info" />
-                    <span>{quotaText(quota)}</span>
-                  </span>
-                )}
-              </label>
+              </FormField>
               {/* Spam trap: hidden from people, bots tend to fill it in */}
               <label className="trap" aria-hidden="true">
                 Company <input name="company" type="text" tabIndex={-1} autoComplete="off" />

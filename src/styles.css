@@ -678,9 +678,20 @@ div.shot-img { height: 240px; background: var(--mid); }
 .quota-note[hidden] { display: none; }
 .quota-note .icon { width: 14px; height: 14px; margin-top: 3px; }
 
-.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-.field > span,
-.field > label { color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; }
+/* Form fields are uiarc's FormField (src/components/arc/form-field). Its look comes from
+   uiarc tokens; inside dialogs they're set to this site's colours and sizes. */
+.dialog {
+  --surface: var(--bg);
+  --border-strong: var(--border);
+  --text-muted: var(--text-2);
+  --radius-control: 8px;
+  --control-height-md: 40px;
+  --text-sm: 14px;
+}
+.dialog-body { display: grid; gap: 10px; }
+/* 16px typed text on phones, so iPhones never zoom into a field */
+.dialog .dialog-body :is(input, textarea, select) { font-size: max(14px, var(--text-field-floor, 0px)); }
+.dialog .dialog-body textarea { min-height: 72px; }
 
 /* Tags (gallery images): small chips */
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -696,29 +707,6 @@ div.shot-img { height: 240px; background: var(--mid); }
   line-height: 16px;
 }
 .lightbox-figure .tag-list { justify-content: center; }
-.field input,
-.field textarea,
-.field select {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 16px;
-  transition: border-color 150ms ease;
-}
-.field select { background: #141414; }
-.field input:hover,
-.field textarea:hover,
-.field select:hover { border-color: var(--border); }
-.field input::placeholder,
-.field textarea::placeholder { color: var(--text-2); }
-.field input:focus,
-.field textarea:focus,
-.field select:focus { outline: 0; border-color: var(--focus); }
-
 /* Spam trap field: hidden from people (not display:none, which some bots skip) */
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
@@ -965,7 +953,8 @@ div.shot-img { height: 240px; background: var(--mid); }
    thin borders; quiet grey text; sans headings. (Draft — delete
    this block to go back to the previous look.)
    ============================================================ */
-:root {
+/* Also on [data-theme="dark"], so these win over uiarc's dark tokens */
+:root, :root[data-theme="dark"] {
   --bg: #0e0e0f;                          /* window + sidebar */
   --panel: #141415;                       /* the raised main panel */
   --surface: #1a1a1b;                     /* cards, inputs, dialogs */
@@ -1202,8 +1191,9 @@ div.shot-img { height: 240px; background: var(--mid); }
 }
 
 /* ---------- _archive rows: Arc UI swipe actions (src/components/arc) ----------
-   Arc's styles read these tokens; they're mapped to this site's colours. */
-:root {
+   Arc's styles read these tokens; they're mapped to this site's colours
+   (uiarc's own values are in src/components/arc/foundation.css). */
+:root, :root[data-theme="dark"] {
   --foreground: var(--text);
   --background: var(--bg);
   --surface-raised: #202022;
@@ -1235,3 +1225,39 @@ div.shot-img { height: 240px; background: var(--mid); }
 /* The row inside a swipe row: no own padding or lines (the swipe row has them) */
 .link-row.is-bare { padding: 0; border: 0; background: none; -webkit-touch-callout: none; }
 .link-row.is-bare:hover { background: none; }
+
+/* PIN keypad under the cells (Otp.tsx) */
+.otp { display: flex; flex-direction: column; align-items: center; }
+.otp-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 72px);
+  gap: 14px 24px;
+  margin-top: 40px;
+}
+.otp-key {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 26px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease, transform 120ms ease, opacity 150ms ease;
+}
+@media (hover: hover) { .otp-key:hover:not(:disabled) { background: var(--mid); } }
+.otp-key:active:not(:disabled) { background: var(--mid); transform: scale(0.94); }
+.otp-key:disabled { cursor: default; opacity: 0.4; }
+.otp-key-back { border-color: transparent; background: transparent; }
+@media (hover: hover) { .otp-key-back:hover:not(:disabled) { background: var(--hover); } }
+@media (max-height: 640px) {
+  .otp-keys { grid-template-columns: repeat(3, 60px); gap: 10px 20px; margin-top: 24px; }
+  .otp-key { width: 60px; height: 60px; font-size: 22px; }
+}

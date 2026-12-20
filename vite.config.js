@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -6,6 +7,8 @@ import tailwindcss from "@tailwindcss/vite";
 // The api/ folder stays as Vercel functions, next to the built site.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // "@/..." means src/... (the shadcn command and uiarc components expect it)
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   server: {
     port: 5173,
     // `npm run dev`: /api goes to the live site, so you see the real cards.

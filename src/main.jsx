@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import { ToastProvider } from "./components/Toast.jsx";
+// uiarc's shared tokens first, then the site's own styles (which win where names overlap)
+import "@/components/arc/foundation.css";
 import "./styles.css";
 
 // Phones/tablets: no pinch zoom. iPhone/iPad Safari ignores
