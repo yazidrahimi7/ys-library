@@ -4,13 +4,16 @@
 */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import config, { allCategories, isGallery, isLocked } from "./config.js";
-import { cardsFor, hasTag, isFeatured, loadCards, matches, sortCards } from "./lib/cards.js";
+import { cardsFor, displayTitle, hasTag, isFeatured, loadCards, matches, savedPassword, sortCards } from "./lib/cards.js";
 import { deleteFromArchive } from "./lib/archive.js";
+import { PasswordError, rememberRemoved, removeCard, restoreCard, withoutRemoved } from "./lib/removeCard.js";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import { CardGrid, EmptyState, LinkList, Masonry, SectionHead, Skeleton } from "./components/Cards.jsx";
 import FormDialog from "./components/FormDialog.jsx";
 import PinDialog from "./components/PinDialog.jsx";
+import PasswordDialog from "./components/PasswordDialog.jsx";
+import { RemoveCardContext } from "./components/CardMenu.jsx";
 import Lightbox from "./components/Lightbox.jsx";
 import { useToast } from "./components/Toast.jsx";
 import { useScreenshotReminder } from "./lib/useScreenshotReminder.js";
@@ -45,6 +48,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
+  const [removing, setRemoving] = useState(null);   // card waiting for the password
   const [viewer, setViewer] = useState(null);   // { items, index } in the image viewer
 
   useScreenshotReminder(cards, toast);
@@ -62,7 +66,7 @@ export default function App() {
     const timer = setTimeout(() => setShowSkeleton(true), SKELETON_DELAY);
     loadCards().then((list) => {
       clearTimeout(timer);
-      setCards(list);
+      setCards(withoutRemoved(list));
       setLoaded(true);
     });
     return () => clearTimeout(timer);
@@ -130,6 +134,40 @@ export default function App() {
       setArchive((a) => ({ ...a, cards: [...a.cards, item] }));
       toast(`Couldn't delete: ${err.message}`, { error: true });
     }
+  };
+
+  // Delete from the right-click menu: hide the card, then tag it "delete" and
+  // unpublish it in Notion. The first time, ask for the password.
+  const hideCard = (item) => { rememberRemoved(item.id, true); setCards((list) => list.filter((c) => c.id !== item.id)); };
+  const showCard = (item) => { rememberRemoved(item.id, false); setCards((list) => (list.some((c) => c.id === item.id) ? list : [...list, item])); };
+  const sayRemoved = (item) => toast(`Deleted “${displayTitle(item.title)}”`, { action: { label: "Undo", onClick: () => undoRemove(item) } });
+  const undoRemove = async (item) => {
+    try {
+      await restoreCard(item.id);
+      showCard(item);
+      toast("It's back");
+    } catch (err) {
+      toast(`Couldn't undo: ${err.message}`, { error: true });
+    }
+  };
+  const onRemove = useCallback(async (item) => {
+    const password = savedPassword();
+    if (!password) return setRemoving(item);
+    hideCard(item);
+    try {
+      await removeCard(item.id, password);
+      sayRemoved(item);
+    } catch (err) {
+      showCard(item);
+      if (err instanceof PasswordError) setRemoving(item);
+      else toast(`Couldn't delete: ${err.message}`, { error: true });
+    }
+  }, [toast]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const removeWithPassword = async (password) => {
+    await removeCard(removing.id, password);
+    hideCard(removing);
+    setRemoving(null);
+    sayRemoved(removing);
   };
 
   // The page title in the browser tab
@@ -252,7 +290,7 @@ export default function App() {
           ctaLabel={ctaLabel}
           page={query ? "Search" : active?.name || "All"}
         />
-        <div id="content">{content}</div>
+        <div id="content"><RemoveCardContext.Provider value={onRemove}>{content}</RemoveCardContext.Provider></div>
       </main>
 
       <FormDialog
@@ -270,6 +308,7 @@ export default function App() {
         onClose={() => setPinOpen(false)}
         onUnlock={(pin, list) => { setArchive({ pin, cards: list }); setPinOpen(false); }}
       />
+      <PasswordDialog item={removing} onConfirm={removeWithPassword} onClose={() => setRemoving(null)} />
       <Lightbox viewer={viewer} onChange={setViewer} onClose={() => setViewer(null)} />
     </div>
   );

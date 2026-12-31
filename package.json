@@ -16,6 +16,7 @@
     "duplicates": "node --env-file=.env scripts/find-duplicates.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-context-menu": "^2.5.3",
     "@radix-ui/react-dropdown-menu": "^2.3.1",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",

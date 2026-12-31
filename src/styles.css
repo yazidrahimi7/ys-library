@@ -40,6 +40,7 @@ html:has(dialog[open]) { overflow: hidden; }
   --sidebar-width: 256px;
   --gutter: 24px;                         /* space around the main area */
   --radius: 8px;
+  --thumb-zoom: 1.15;                     /* how much a card's picture zooms on hover */
   --card-columns: 4;                      /* cards per row on desktop (tablet/mobile below) */
   --gallery-columns: 4;                   /* image columns in gallery categories (tablet/mobile below) */
 
@@ -711,6 +712,26 @@ div.shot-img { height: 240px; background: var(--mid); }
 /* Spam trap field: hidden from people (not display:none, which some bots skip) */
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
+/* Categories in the Submit form: tap to switch each on or off */
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick {
+  position: relative;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.dialog .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+@media (hover: hover) { .pick:hover { background: var(--hover); color: var(--text); } }
+.pick:has(:checked) { border-color: var(--brand-base); background: var(--brand-10); color: var(--text); }
+.pick:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (hover: none) { .pick { padding: 9px 14px; font-size: 14px; } }
+
 .form-message { margin: 0 0 16px; font-size: 14px; line-height: 20px; }
 .form-message:empty { margin: 0; }
 .form-message.is-error { color: var(--danger); }
@@ -781,6 +802,8 @@ div.shot-img { height: 240px; background: var(--mid); }
 .toast-icon { width: 20px; height: 20px; color: var(--brand-base); }
 .toast.is-error .toast-icon { color: var(--danger); }
 .toast-text { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 20px; }
+.toast-action { flex-shrink: 0; padding: 6px 10px; border: 0; border-radius: var(--radius); background: var(--mid); color: var(--text); font: 500 14px/20px var(--font); cursor: pointer; }
+.toast-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .toast-close { width: 32px; height: 32px; }
 .toast-close .icon { width: 18px; height: 18px; }
 
@@ -1298,7 +1321,10 @@ div.shot-img { height: 240px; background: var(--mid); }
 
 /* ---------- Presses: answer on touch-down, not on release ---------- */
 a, button, label, .card { -webkit-tap-highlight-color: transparent; }
-.card-thumb { transition: transform 260ms var(--ease-out); }
+.card-frame { overflow: hidden; transition: transform 260ms var(--ease-out); }
+.card-thumb { transform-origin: 50% 0; transition: transform 500ms var(--ease-out); }
+/* Pointing at a card zooms its picture inside the frame. 1 = no zoom */
+@media (hover: hover) { .card:hover .card-thumb { transform: scale(var(--thumb-zoom)); } }
 .icon-btn, .view-all, .link-arrow, .shot { transition: transform 260ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
 .nav-item > * { transition: transform 260ms var(--ease-out); }
 .nav-group.is-open .nav-chevron { transform: rotate(180deg); }
@@ -1311,7 +1337,7 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
   :is(.menu-btn, .submit-btn):hover { background: var(--panel); color: var(--text); }
 }
 .card:has(.card-link:active) { background: var(--hover); }
-.card:has(.card-link:active) .card-thumb { transform: scale(0.98); transition-duration: 100ms; }
+.card:has(.card-link:active) .card-frame { transform: scale(0.98); transition-duration: 100ms; }
 .card:has(.card-link:active) .card-arrow { color: var(--text); transform: translate(2px, -2px); }
 .nav-item:active { color: var(--text); }
 .nav-item:active > span { transform: scale(0.97); transform-origin: left; transition-duration: 100ms; }
@@ -1321,6 +1347,50 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .link-row:active .link-arrow { color: var(--text); transform: scale(0.92); transition-duration: 100ms; }
 .lightbox-nav:active { transform: translateY(-50%) scale(0.92); }
 @media (max-width: 767px) { .lightbox-nav:active { transform: scale(0.92); } }
+
+/* ---------- Right-click menu: grows from the pointer ---------- */
+.menu {
+  z-index: 60;
+  min-width: 184px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--background-secondary);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border), 0 12px 32px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.16);
+  transform-origin: var(--radix-context-menu-content-transform-origin);
+  animation: menu-in 180ms var(--ease-out);
+}
+.menu[data-state="closed"] { animation: menu-out 120ms ease forwards; }
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+.menu-item .icon { width: 16px; height: 16px; color: var(--text-2); }
+.menu-item[data-highlighted] { background: var(--mid); }
+.menu-item.is-danger, .menu-item.is-danger .icon { color: var(--danger); }
+.menu-item.is-danger[data-highlighted] { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.menu-line { height: 1px; margin: 4px 6px; background: var(--border); }
+@media (hover: none) { .menu-item { padding: 12px; } }
+/* The card stays lit while its menu is open */
+.card[data-state="open"] { background: var(--hover); }
+.link-row[data-state="open"] { background: var(--mid); }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.94); } }
+@keyframes menu-out { to { opacity: 0; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation-name: menu-fade; }
+  .menu[data-state="closed"] { animation: none; }
+  @keyframes menu-fade { from { opacity: 0; } }
+}
 
 /* ---------- Dialogs: grow from the button you pressed, shrink back to it ----------
    (The origin is set in src/lib/useDialog.js.) While one is leaving, taps
@@ -1349,7 +1419,7 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   :is(.dialog, .lightbox) [data-grow],
-  .toast, .topbar.is-hidden, .card .card-thumb, .card .card-arrow, .nav-item > span,
+  .toast, .topbar.is-hidden, .card .card-thumb, .card .card-frame, .card .card-arrow, .nav-item > span,
   :is(.btn, .btn-pill, .shot, .view-all, .link-arrow):active, .icon-btn:not(.lightbox-nav):active { transform: none !important; filter: none !important; }
 }
 /* People who ask for less see-through or more contrast get a solid bar with an edge */

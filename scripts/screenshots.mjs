@@ -192,6 +192,7 @@ async function save() {
       console.log(`${label} ✓`);
       await new Promise((r) => setTimeout(r, 400));   // go easy on GitHub's limits
     } catch (err) {
+      if (/GitHub 40[13]/.test(err.message)) stop(tokenProblem(err));   // every other picture would fail too
       failed++;
       console.error(`${label}: FAILED (${err.message.slice(0, 120)})`);
     }
@@ -212,6 +213,11 @@ async function save() {
 }
 
 function tokenProblem(err) {
+  if (/GitHub 403/.test(err.message)) {
+    return "GitHub let the GITHUB_TOKEN in .env read the assets repo, but not write to it. Edit the token at\n"
+      + "https://github.com/settings/personal-access-tokens : select the assets repo and set\n"
+      + "Contents to \"Read and write\". Then run this again. Pictures not saved yet are kept.";
+  }
   return /GitHub 401/.test(err.message)
     ? "GitHub refused the GITHUB_TOKEN in .env (expired or wrong). Make a new one at\n"
       + "https://github.com/settings/personal-access-tokens (only the assets repo, Contents: Read and write),\n"

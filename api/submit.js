@@ -13,7 +13,7 @@ import { checkLink, duplicateMessage } from "../lib/duplicates.js";
 import { createSubmission, fetchTypeNames } from "../lib/notion.js";
 
 // Tags visitors can't choose — only you set these in Notion (lowercase)
-const OWNER_ONLY_TYPES = ["featured", "screenshots", "more", "_archive"];
+const OWNER_ONLY_TYPES = ["featured", "screenshots", "more", "_archive", "delete"];
 
 // Length limits for each field (characters)
 const LIMITS = { url: 500, title: 100, description: 300, thumbnail: 500 };
@@ -41,8 +41,8 @@ export default async function handler(req, res) {
     const allowedTypes = (await fetchTypeNames(notion)).filter(
       (t) => !OWNER_ONLY_TYPES.includes(t.toLowerCase())
     );
-    if (!allowedTypes.includes(submission.type)) {
-      return res.status(400).json({ error: "Please choose a category from the list." });
+    if (!submission.types.length || !submission.types.every((t) => allowedTypes.includes(t))) {
+      return res.status(400).json({ error: "Please choose at least one category from the list." });
     }
 
     // Already on the site, or already waiting for review
@@ -66,7 +66,8 @@ function clean(body) {
   // Visitors can't pin their own submission to the top
   const title = str(body.title).replace(/⭐/g, "").trim();
   const description = str(body.description);
-  const type = str(body.type);
+  // One or more categories (pages opened before this change still send one "type")
+  const types = [...new Set((Array.isArray(body.types) ? body.types : [body.type]).map(str).filter(Boolean))];
 
   if (!isWebLink(url)) return { error: "Please enter a valid website link (https://…)." };
   if (thumbnail && !isWebLink(thumbnail)) return { error: "The image link must start with https://" };
@@ -78,7 +79,7 @@ function clean(body) {
     url,
     title: title || new URL(url).hostname.replace(/^www\./, ""),
     description,
-    type,
+    types,
     thumbnail,
   };
 }

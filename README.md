@@ -45,6 +45,7 @@ If the live site can't be reached, it falls back to the saved copy in `public/da
 | `api/quota.js` | Screenshot quota for the Submit form's note (`/api/quota`) | — |
 | `api/recapture.js` | Daily catch-up for cards still missing an image | time budget |
 | `api/upload.js` | Your image uploads to the Screenshots gallery (`/api/upload`) | gallery tag (`GALLERY_TYPE`) |
+| `api/card.js` | Right-click → Delete: tags the card "delete" and unpublishes it (`/api/card`) | — |
 | `api/archive.js` | The private `_archive` folder, behind a 6-digit PIN (`/api/archive`) | length limits (`LIMITS`) |
 | `scripts/sync-notion.mjs` | Saves Notion cards to `public/data/cms.json` (`npm run sync`) | — |
 | `public/data/cms.json` | Saved copy of the Notion cards, used as a backup | don't edit by hand |

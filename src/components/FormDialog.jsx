@@ -5,7 +5,7 @@
     "archive" → api/archive.js adds a row to _archive (title and/or link)
 */
 import { useEffect, useRef, useState } from "react";
-import config, { isGallery, isLocked } from "../config.js";
+import { allCategories, isGallery, isLocked } from "../config.js";
 import {
   domainOf, normalizeUrl, savePassword, savedPassword, shrinkImage, submitErrorFor, tagsFrom, timeFromNow, prepareCard,
 } from "../lib/cards.js";
@@ -46,7 +46,9 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
     setLink("");
     setAskPassword(!savedPassword());
     if (mode === "website") {
-      if (activeCategory && !isGallery(activeCategory) && !isLocked(activeCategory)) form.current.type.value = activeCategory.name;
+      if (activeCategory && !isGallery(activeCategory) && !isLocked(activeCategory)) {
+        for (const box of form.current.querySelectorAll('[name="types"]')) box.checked = box.value === activeCategory.name;
+      }
       form.current.url.focus();
       loadQuota().then(setQuota);
     } else {
@@ -99,7 +101,7 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
       } else if (mode === "upload") {
         onUploaded(await uploadImage(picked?.file, data.password || savedPassword(), tagsFrom(data.tags || ""), () => setAskPassword(true)));
       } else {
-        await submitWebsite(data);
+        await submitWebsite({ ...data, types: new FormData(form.current).getAll("types") });
       }
       onClose();
       toast(TEXT[mode].done);
@@ -188,17 +190,17 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
               <FormField label="Description" optional maxLength={300}>
                 <textarea name="description" rows={2} placeholder="What makes it great?" />
               </FormField>
-              <FormField label="Category">
-                <select name="type">
-                  {config.groups.map((group) => {
-                    const cats = group.categories.filter((c) => !isGallery(c) && !isLocked(c));
-                    return cats.length ? (
-                      <optgroup label={group.name} key={group.name}>
-                        {cats.map((c) => <option value={c.name} key={c.id}>{c.name}</option>)}
-                      </optgroup>
-                    ) : null;
-                  })}
-                </select>
+              <FormField label="Categories" required hint="Pick all that fit">
+                {(control) => (
+                  <div className="picks" id={control.id} role="group" aria-label="Categories" aria-describedby={control["aria-describedby"]}>
+                    {allCategories.filter((c) => !isGallery(c) && !isLocked(c)).map((c) => (
+                      <label className="pick" key={c.id}>
+                        <input type="checkbox" name="types" value={c.name} />
+                        {c.name}
+                      </label>
+                    ))}
+                  </div>
+                )}
               </FormField>
               {/* The quota note shows only when screenshots are running low */}
               <FormField label="Thumbnail image link" optional hint={quota?.low ? quotaText(quota) : undefined}>
@@ -234,6 +236,7 @@ async function submitWebsite(data) {
   data.url = normalizeUrl(data.url);
   if (data.thumbnail) data.thumbnail = normalizeUrl(data.thumbnail);
   if (!data.url) throw new Error("Please enter the website link.");
+  if (!data.types.length) throw new Error("Please pick at least one category.");
   const res = await fetch("/api/submit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
