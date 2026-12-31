@@ -113,7 +113,7 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
   const t = TEXT[mode];
   return (
     <dialog className="dialog" ref={ref} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
-      <form ref={form} noValidate onSubmit={onSubmit}>
+      <form ref={form} data-grow noValidate onSubmit={onSubmit}>
         <div className="dialog-header">
           <div className="dialog-head">
             <h3 tabIndex={-1} ref={titleRef}>{t.title}</h3>

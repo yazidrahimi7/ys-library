@@ -15,9 +15,13 @@ export default function Lightbox({ viewer, onChange, onClose }) {
   // Focus the image, not the ✕ (which would show a focus ring)
   useEffect(() => { if (open) figure.current?.focus(); }, [open]);
 
-  const items = viewer?.items || [];
+  // Keep showing the last image while the viewer fades out
+  const last = useRef(null);
+  if (viewer) last.current = viewer;
+  const shown = viewer || last.current;
+  const items = shown?.items || [];
   const n = items.length;
-  const index = viewer ? ((viewer.index % n) + n) % n : 0;   // wrap around at either end
+  const index = n ? ((shown.index % n) + n) % n : 0;   // wrap around at either end
   const item = items[index];
   const go = (i) => onChange({ items, index: ((i % n) + n) % n });
 
@@ -37,7 +41,7 @@ export default function Lightbox({ viewer, onChange, onClose }) {
     >
       <button className="icon-btn lightbox-close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       <button className="icon-btn lightbox-nav lightbox-prev" aria-label="Previous image" onClick={() => go(index - 1)}><Icon name="chevron-left" /></button>
-      <figure className="lightbox-figure" tabIndex={-1} ref={figure}>
+      <figure className="lightbox-figure" data-grow tabIndex={-1} ref={figure}>
         {item && <img src={item.thumbnail} alt={displayTitle(item.title)} />}
         <figcaption>
           {/* Gallery images show only their tags (their title is just an automatic

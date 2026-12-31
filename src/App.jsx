@@ -13,6 +13,7 @@ import FormDialog from "./components/FormDialog.jsx";
 import PinDialog from "./components/PinDialog.jsx";
 import Lightbox from "./components/Lightbox.jsx";
 import { useToast } from "./components/Toast.jsx";
+import { useScreenshotReminder } from "./lib/useScreenshotReminder.js";
 
 // How many cards each category shows on the "All" page before "View all"
 const PREVIEW_COUNT = 8;
@@ -45,6 +46,8 @@ export default function App() {
   const [formOpen, setFormOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [viewer, setViewer] = useState(null);   // { items, index } in the image viewer
+
+  useScreenshotReminder(cards, toast);
 
   const active = allCategories.find((c) => c.id === activeId);
   const activeRef = useRef(activeId);

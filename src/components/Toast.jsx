@@ -1,6 +1,7 @@
 /*
   TOAST — a small message that slides in at the bottom (bottom right on
   desktop) and goes away by itself after a few seconds, or with its ✕.
+  `stay: true` keeps it until its ✕ is pressed.
   Use: const toast = useToast(); toast("Saved"); toast("Oops", { error: true });
 */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -19,20 +20,20 @@ export function ToastProvider({ children }) {
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 300);
   }, []);
 
-  const show = useCallback((message, { error = false } = {}) => {
+  const show = useCallback((message, { error = false, icon = null, stay = false, onDismiss = null } = {}) => {
     const id = Date.now() + Math.random();
     // One at a time: the previous one leaves as the new one arrives
-    setToasts((list) => [...list.map((t) => ({ ...t, leaving: true })), { id, message, error, leaving: false }]);
+    setToasts((list) => [...list.map((t) => ({ ...t, leaving: true })), { id, message, error, icon, onDismiss, leaving: false }]);
     setTimeout(() => setToasts((list) => list.filter((t) => !t.leaving || t.id === id)), 300);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => hide(id), TOAST_MS);
+    if (!stay) timer.current = setTimeout(() => hide(id), TOAST_MS);
   }, [hide]);
 
   return (
     <ToastContext.Provider value={show}>
       {children}
       <div className="toast-region" role="status" aria-live="polite">
-        {toasts.map((t) => <Toast key={t.id} toast={t} onClose={() => hide(t.id)} />)}
+        {toasts.map((t) => <Toast key={t.id} toast={t} onClose={() => { t.onDismiss?.(); hide(t.id); }} />)}
       </div>
     </ToastContext.Provider>
   );
@@ -50,7 +51,7 @@ function Toast({ toast, onClose }) {
     .filter(Boolean).join(" ");
   return (
     <div className={cls}>
-      <Icon name={toast.error ? "circle-x" : "circle-check"} className="toast-icon" />
+      <Icon name={toast.icon || (toast.error ? "circle-x" : "circle-check")} className="toast-icon" />
       <span className="toast-text">{toast.message}</span>
       <button className="icon-btn toast-close" aria-label="Dismiss" onClick={onClose}>
         <Icon name="x" />

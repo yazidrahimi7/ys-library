@@ -123,6 +123,10 @@ After that the card just uses that link, so each website is captured only once.
 - Some sites block screenshot tools completely (e.g. "Access Denied") — paste your own
   image link in `thumbnail` for those.
 - Want a different image? Replace the link in `thumbnail`.
+- **Added many websites at once?** Run `npm run screenshots` on your computer: it uses your own
+  Chrome, with no daily limit. Look through the pictures, delete any you don't like, then run
+  `npm run screenshots:save`. A toast reminds you when more than 10 are waiting (only in
+  browsers where your upload password is saved).
 - Want a fresh screenshot? Clear `thumbnail` — the next visit captures a new one.
 - Old screenshots in Notion's `screenshot` column are moved to GitHub automatically;
   after that the column isn't used and can be deleted.

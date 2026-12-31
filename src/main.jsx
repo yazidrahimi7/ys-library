@@ -16,6 +16,9 @@ document.addEventListener("touchmove", (e) => {
   if (e.touches.length > 1) e.preventDefault();
 }, { passive: false });
 
+// iPhone Safari only shows pressed (:active) styles when the page listens for touches
+document.addEventListener("touchstart", () => {}, { passive: true });
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ToastProvider>

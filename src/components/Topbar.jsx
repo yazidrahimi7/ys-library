@@ -37,7 +37,7 @@ export default function Topbar({ query, onQuery, onMenu, onSubmit, submitLabel, 
       const typing = topbar.contains(document.activeElement);   // don't hide the search while it's in use
       if (nearTop || typing || y < lastY - 4) topbar.classList.remove("is-hidden");
       else if (y > lastY + 4) topbar.classList.add("is-hidden");
-      topbar.classList.toggle("is-stuck", !nearTop);
+      topbar.classList.toggle("is-stuck", y > 2);   // see-through once cards pass under it
       // Ignore tiny moves (trackpads, iPhone bounce) so it doesn't flicker
       if (Math.abs(y - lastY) > 4 || nearTop) lastY = y;
       ticking = false;

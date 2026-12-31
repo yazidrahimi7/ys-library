@@ -3,22 +3,28 @@
   Submit card. Two highlights glide behind the rows (Motion springs):
     - the active page's highlight slides when you pick another page
     - a hover highlight follows the mouse from row to row
-  On tablets and phones the sidebar slides in from the menu button.
+  On tablets and phones the sidebar slides in from the menu button and can be
+  dragged closed (src/lib/useDrawer.js).
 */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 // LazyMotion + m: only the animation code the highlights need (smaller download)
-import { LazyMotion, domAnimation, m as motion } from "motion/react";
+import { LazyMotion, MotionConfig, domAnimation, m as motion } from "motion/react";
 import config, { isLocked } from "../config.js";
+import { useDrawer } from "../lib/useDrawer.js";
 import Icon from "./Icon.jsx";
 
-// Spring for both highlights: fast start, soft landing, a hint of bounce
-const GLIDE = { type: "spring", bounce: 0.15, visualDuration: 0.3 };
+// Spring for both highlights: fast start, soft landing. No bounce: that's
+// kept for things you actually throw.
+const GLIDE = { type: "spring", bounce: 0, visualDuration: 0.3 };
 const INSTANT = { duration: 0 };
 
 export default function Sidebar({ open, onClose, activeId, query, openGroups, onToggleGroup, onGo, unlocked, ctaLabel, onSubmit }) {
+  const panel = useRef(null);
+  const backdrop = useRef(null);
+  useDrawer({ open, onClose, panel, backdrop });
   return (
     <>
-      <aside className={"sidebar" + (open ? " is-open" : "")} id="sidebar">
+      <aside className={"sidebar" + (open ? " is-open" : "")} id="sidebar" ref={panel}>
         <div className="sidebar-top">
           <a className="logo" href="#all" aria-label="Library home">
             <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -51,7 +57,7 @@ export default function Sidebar({ open, onClose, activeId, query, openGroups, on
           </button>
         </div>
       </aside>
-      <div className={"sidebar-backdrop" + (open ? " is-open" : "")} onClick={onClose} />
+      <div className={"sidebar-backdrop" + (open ? " is-open" : "")} ref={backdrop} onClick={onClose} />
     </>
   );
 }
@@ -102,6 +108,7 @@ function Nav({ activeId, openGroups, onToggleGroup, onGo, unlocked }) {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <LazyMotion features={domAnimation} strict>
     <nav className="nav" ref={navRef} onPointerOver={onPointerOver} onPointerLeave={() => setHover((h) => ({ ...h, key: null }))}>
       {/* Hover highlight first, so it sits under the active one */}
@@ -148,6 +155,7 @@ function Nav({ activeId, openGroups, onToggleGroup, onGo, unlocked }) {
       })}
     </nav>
     </LazyMotion>
+    </MotionConfig>
   );
 }
 

@@ -11,6 +11,8 @@
     "preview": "vite preview",
     "sync": "node --env-file=.env scripts/sync-notion.mjs",
     "shrink": "node --env-file=.env scripts/shrink-thumbnails.mjs",
+    "screenshots": "node --env-file=.env scripts/screenshots.mjs",
+    "screenshots:save": "node --env-file=.env scripts/screenshots.mjs --save",
     "duplicates": "node --env-file=.env scripts/find-duplicates.mjs"
   },
   "dependencies": {
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.1",
+    "puppeteer-core": "^26.3.0",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.4"
   }
