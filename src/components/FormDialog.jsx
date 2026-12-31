@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import config, { isGallery, isLocked } from "../config.js";
 import {
-  normalizeUrl, savePassword, savedPassword, shrinkImage, submitErrorFor, tagsFrom, timeFromNow, prepareCard,
+  domainOf, normalizeUrl, savePassword, savedPassword, shrinkImage, submitErrorFor, tagsFrom, timeFromNow, prepareCard,
 } from "../lib/cards.js";
 import { addToArchive, PinError } from "../lib/archive.js";
 import { useDialog } from "../lib/useDialog.js";
@@ -32,6 +32,8 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
   const [tags, setTags] = useState([]);
   const [askPassword, setAskPassword] = useState(!savedPassword());
   const [quota, setQuota] = useState(null);
+  const [link, setLink] = useState("");             // the website link being typed
+  const [check, setCheck] = useState(null);         // is it already in Notion? (api/check.js)
   useDialog(ref, open, onClose);
 
   // Fresh form each time it opens
@@ -41,6 +43,7 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
     setMessage({ text: "", error: false });
     setPicked(null);
     setTags([]);
+    setLink("");
     setAskPassword(!savedPassword());
     if (mode === "website") {
       if (activeCategory && !isGallery(activeCategory) && !isLocked(activeCategory)) form.current.type.value = activeCategory.name;
@@ -55,8 +58,30 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
   // Free the image preview when it changes
   useEffect(() => () => picked && URL.revokeObjectURL(picked.url), [picked]);
 
+  // Look the link up shortly after typing stops. If the check itself fails,
+  // say nothing: api/submit.js checks again when the form is sent.
+  useEffect(() => {
+    setCheck(null);
+    const url = normalizeUrl(link);
+    if (!open || mode !== "website" || !/\.[^.]{2,}$/.test(domainOf(url))) return;
+    const abort = new AbortController();
+    const timer = setTimeout(async () => {
+      setCheck({ status: "checking" });
+      try {
+        const res = await fetch(`/api/check?url=${encodeURIComponent(url)}`, { signal: abort.signal });
+        const reply = res.ok ? await res.json() : null;
+        if (!abort.signal.aborted) setCheck(reply);
+      } catch {
+        if (!abort.signal.aborted) setCheck(null);
+      }
+    }, 450);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [link, open, mode]);
+  const duplicate = mode === "website" && (check?.status === "published" || check?.status === "pending");
+
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (duplicate) return;   // the message is already under the link
     const data = Object.fromEntries(new FormData(form.current));
     setBusy(true);
     setMessage({ text: "", error: false });
@@ -154,8 +179,8 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
 
           {mode === "website" && (
             <>
-              <FormField label="Website URL" required>
-                <input name="url" type="url" placeholder="https://example.com" maxLength={500} />
+              <FormField label="Website URL" required error={duplicate ? check.message : undefined} hint={checkHint(check)}>
+                <input name="url" type="url" placeholder="https://example.com" maxLength={500} onChange={(e) => setLink(e.target.value)} />
               </FormField>
               <FormField label="Title" optional hint="Leave empty to use the domain name">
                 <input name="title" type="text" maxLength={100} />
@@ -191,11 +216,18 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
 
         <div className="dialog-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t.busy : t.send}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || duplicate}>{busy ? t.busy : t.send}</button>
         </div>
       </form>
     </dialog>
   );
+}
+
+function checkHint(check) {
+  if (check?.status === "checking") return "Checking if it's already here…";
+  if (check?.status !== "new") return undefined;
+  if (!check.sameSite) return "Not in the library yet";
+  return `This page is new, but ${check.sameSite} other page${check.sameSite === 1 ? "" : "s"} from this website ${check.sameSite === 1 ? "is" : "are"} already here`;
 }
 
 async function submitWebsite(data) {

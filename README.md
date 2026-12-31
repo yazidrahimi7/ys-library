@@ -40,6 +40,8 @@ If the live site can't be reached, it falls back to the saved copy in `public/da
 | `lib/github.js` | Saves files to the ys-library-assets repo | folder name (`FOLDER`) |
 | `lib/thumbnails.js` | Screenshot → GitHub → Notion link, shared by the two APIs below | — |
 | `lib/quota.js` | Tracks how many free screenshots are left | warning level (`LOW_AT`) |
+| `lib/duplicates.js` | Decides when two links are the same website | ignored tracking bits, stand-in links |
+| `api/check.js` | Live "already here?" check in the Submit form (`/api/check`) | — |
 | `api/quota.js` | Screenshot quota for the Submit form's note (`/api/quota`) | — |
 | `api/recapture.js` | Daily catch-up for cards still missing an image | time budget |
 | `api/upload.js` | Your image uploads to the Screenshots gallery (`/api/upload`) | gallery tag (`GALLERY_TYPE`) |
@@ -183,6 +185,10 @@ If cards take more than ¼ second to load, grey shimmering placeholders show in 
 place (`SKELETON_DELAY` in `src/App.jsx`). Each image also shimmers until it has loaded.
 
 ## Visitor submissions
+
+While you type the link, the form checks Notion (published and unpublished rows) and blocks
+a website that's already there. To list duplicates already in Notion, run `npm run duplicates`;
+`npm run duplicates -- --remove` moves extra **unpublished** copies to Notion's trash.
 
 The **Submit** buttons open a form. Each submission becomes a new row in Notion with
 `Published` **unchecked**. To approve one, tick `Published` — it appears on the site

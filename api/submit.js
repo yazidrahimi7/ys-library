@@ -9,6 +9,7 @@
   Notion integration must have the "Insert content" capability.
 */
 
+import { checkLink, duplicateMessage } from "../lib/duplicates.js";
 import { createSubmission, fetchTypeNames } from "../lib/notion.js";
 
 // Tags visitors can't choose — only you set these in Notion (lowercase)
@@ -43,6 +44,10 @@ export default async function handler(req, res) {
     if (!allowedTypes.includes(submission.type)) {
       return res.status(400).json({ error: "Please choose a category from the list." });
     }
+
+    // Already on the site, or already waiting for review
+    const duplicate = duplicateMessage(await checkLink(notion, submission.url));
+    if (duplicate) return res.status(409).json({ error: duplicate });
 
     await createSubmission(notion, submission);
     res.status(200).json({ ok: true });

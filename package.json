@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "sync": "node --env-file=.env scripts/sync-notion.mjs",
-    "shrink": "node --env-file=.env scripts/shrink-thumbnails.mjs"
+    "shrink": "node --env-file=.env scripts/shrink-thumbnails.mjs",
+    "duplicates": "node --env-file=.env scripts/find-duplicates.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "^2.3.1",
