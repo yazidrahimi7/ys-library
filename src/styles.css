@@ -884,6 +884,15 @@ div.shot-img { height: 240px; background: var(--mid); }
   object-fit: contain;
   border-radius: var(--radius);
 }
+/* Zoom (src/lib/useZoom.js): it handles every touch on the image itself */
+.lightbox { overflow: hidden; }
+.lightbox-figure { touch-action: none; }
+.lightbox-figure img { cursor: zoom-in; -webkit-touch-callout: none; }
+.lightbox-figure[data-zoomed] { cursor: grab; }
+.lightbox-figure[data-zoomed] img { cursor: grab; }
+.lightbox-figure[data-zoomed]:active img { cursor: grabbing; }
+.lightbox-figure img.is-settling { transition: transform 300ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .lightbox-figure img.is-settling { transition: none; } }
 .lightbox-figure figcaption { color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; text-align: center; }
 
 .lightbox .icon-btn { position: absolute; z-index: 1; width: 44px; height: 44px; color: var(--text); background: var(--mid); }

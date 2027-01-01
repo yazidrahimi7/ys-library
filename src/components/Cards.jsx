@@ -176,7 +176,6 @@ export function LinkList({ items, onDelete }) {
 }
 
 function LinkRow({ item, bare = false }) {
-  const showNote = bare && !item.url;   // archive rows without a link: their description
   // Archive rows may have no link: then the row is plain text.
   // Inside a swipe row ("bare") the swipe row draws the padding and lines,
   // and the link can't be dragged (so a mouse drag swipes instead).
@@ -188,7 +187,7 @@ function LinkRow({ item, bare = false }) {
       <span className="link-text">
         <span className="link-title">{displayTitle(item.title) || domainOf(item.url)}</span>
         {item.url && <span className="link-domain">{domainOf(item.url)}</span>}
-        {showNote && item.description && <span className="link-note">{item.description}</span>}
+        {!item.url && item.description && <span className="link-note">{item.description}</span>}
       </span>
       {item.url && (
         <span className="link-arrow" aria-hidden="true"><Icon name="arrow-up-right" /></span>
