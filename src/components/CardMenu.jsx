@@ -14,7 +14,7 @@ import { useToast } from "./Toast.jsx";
 import { displayTitle } from "../lib/cards.js";
 import { haptic } from "../lib/haptics.js";
 
-const LONG_PRESS_MS = 550;
+const LONG_PRESS_MS = 500;   // like iOS
 const MOVED = 10;   // px: more than this is a scroll, not a long press
 
 export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) {
@@ -29,6 +29,8 @@ export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) 
     const root = area.current;
     let press = null;
     let swallowUntil = 0;
+    let held = null;
+    const letGo = () => { const el = held; held = null; if (el) setTimeout(() => el.classList.remove("is-held"), 120); };
 
     const openAt = (el, x, y) => {
       const found = cardsRef.current.find((c) => c.id === el.dataset.card);
@@ -60,12 +62,31 @@ export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) 
       const { clientX: x, clientY: y } = e;
       press = { x, y, timer: setTimeout(() => {
         press = null;
-        if (openAt(el, x, y)) { swallowUntil = performance.now() + 1500; haptic("press"); }
+        if (!openAt(el, x, y)) return;
+        swallowUntil = performance.now() + 1500;
+        haptic("press");
+        // iPhones only tick when the finger lifts as a tap, so the card must
+        // still feel that lift under the open menu (see .is-held in styles.css)
+        held = el;
+        el.classList.add("is-held");
       }, LONG_PRESS_MS) };
     };
     const onMove = (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVED) cancel(); };
     // Lifting the finger after a long press must not also open the website
-    const onClick = (e) => { if (e.timeStamp < swallowUntil && e.isTrusted) { swallowUntil = 0; e.preventDefault(); e.stopPropagation(); } };
+    const onClick = (e) => {
+      if (e.timeStamp >= swallowUntil || !e.isTrusted) return;
+      if (e.target.closest(".haptic")) {
+        // iPhone: let the label flip its switch (the tick). That alone doesn't
+        // follow the link, as the page never hears this click. The switch then
+        // gets a click of its own, so keep swallowing for a moment.
+        if (e.target.matches("input")) swallowUntil = 0;
+        else e.stopPropagation();
+        return;
+      }
+      swallowUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    };
 
     root.addEventListener("contextmenu", onContextMenu);
     root.addEventListener("pointerdown", onDown);
@@ -73,7 +94,11 @@ export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) 
     root.addEventListener("pointerup", cancel);
     root.addEventListener("pointercancel", cancel);
     root.addEventListener("click", onClick, true);
+    window.addEventListener("touchend", letGo);
+    window.addEventListener("touchcancel", letGo);
     return () => {
+      window.removeEventListener("touchend", letGo);
+      window.removeEventListener("touchcancel", letGo);
       cancel();
       root.removeEventListener("contextmenu", onContextMenu);
       root.removeEventListener("pointerdown", onDown);

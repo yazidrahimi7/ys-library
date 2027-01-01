@@ -1359,6 +1359,8 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .haptic { position: absolute; inset: 0; z-index: 1; margin: 0; border-radius: inherit; cursor: inherit; touch-action: manipulation; }
 .haptic > input { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; }
 :disabled > .haptic { pointer-events: none; }
+/* An open menu blocks the page behind it, except the card still being held */
+.is-held .haptic { pointer-events: auto; }
 /* Cards off the screen aren't drawn until you scroll near them: about twice as
    smooth. The size is a card's height without its padding, so the page length
    stays right until then. */

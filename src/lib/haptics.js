@@ -7,7 +7,8 @@
   finger flips a "switch" checkbox. Since iOS 26.5 only a real tap counts, so
   every button gets an invisible label on top that flips a hidden switch
   (the approach of github.com/tijnjh/ios-haptics). That means one light tick
-  per tap, and none for things that aren't taps (long press, "Saved").
+  per tap, and none for things that aren't taps ("Saved", a wrong PIN). A long
+  press ticks when the finger lifts, if it lifts soon (see CardMenu.jsx).
   Apple may stop this one day; then nothing happens.
 
   Computers: nothing happens.
