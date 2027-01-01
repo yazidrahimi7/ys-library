@@ -2,7 +2,7 @@
   IMAGE VIEWER — one gallery image enlarged, with previous / next. Pinch or double-tap to
   zoom (src/lib/useZoom.js).
 */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { displayTitle } from "../lib/cards.js";
 import { useDialog } from "../lib/useDialog.js";
 import { useZoom } from "../lib/useZoom.js";
@@ -18,6 +18,9 @@ export default function Lightbox({ viewer, onChange, onClose }) {
   // Focus the image, not the ✕ (which would show a focus ring)
   useEffect(() => { if (open) figure.current?.focus(); }, [open]);
 
+  // Le Mage images have a small preview: show it until the original is in
+  const [ready, setReady] = useState("");
+
   // Keep showing the last image while the viewer fades out
   const last = useRef(null);
   if (viewer) last.current = viewer;
@@ -26,6 +29,16 @@ export default function Lightbox({ viewer, onChange, onClose }) {
   const n = items.length;
   const index = n ? ((shown.index % n) + n) % n : 0;   // wrap around at either end
   const item = items[index];
+  const full = item?.full || item?.thumbnail;
+  const waiting = Boolean(item) && full !== item.thumbnail && ready !== full;
+  useEffect(() => {
+    if (!open || !waiting) return;
+    const img = new Image();
+    const done = () => setReady(full);
+    img.src = full;
+    img.decode().then(done, () => {});   // if it fails, the preview stays
+  }, [open, waiting, full]);
+
   const blocksClick = useZoom(figure, picture, open, item?.id);
   const go = (i) => onChange({ items, index: ((i % n) + n) % n });
 
@@ -47,7 +60,7 @@ export default function Lightbox({ viewer, onChange, onClose }) {
       <button className="icon-btn lightbox-close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       <button className="icon-btn lightbox-nav lightbox-prev" aria-label="Previous image" onClick={() => go(index - 1)}><Icon name="chevron-left" /></button>
       <figure className="lightbox-figure" data-grow tabIndex={-1} ref={figure}>
-        {item && <img ref={picture} draggable={false} src={item.thumbnail} alt={displayTitle(item.title)} />}
+        {item && <img ref={picture} draggable={false} className={waiting ? "is-preview" : undefined} src={waiting ? item.thumbnail : full} alt={displayTitle(item.title)} />}
         <figcaption>
           {/* Gallery images show only their tags (their title is just an automatic
               "Screenshot <date>", or "Image <date>" in _archive); anything else shows its title and description */}

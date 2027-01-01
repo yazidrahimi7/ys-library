@@ -88,9 +88,10 @@ export function LazyImage({ className, src, alt = "", standIn = null, showStandI
     <img
       key={state === "retry" ? "retry" : "first"}
       className={className + (waiting ? (showStandIn && cover ? " is-behind" : " is-loading") : "")}
-      src={state === "retry" ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : src}
+      src={state === "retry" && !src.includes("X-Amz-") ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : src}
       alt={alt}
       loading="lazy"
+      decoding="async"
       onLoad={() => setState("loaded")}
       // No second try for automatic screenshots: each try takes seconds
       onError={() => setState(state === "loading" && !showStandIn ? "retry" : "failed")}

@@ -182,7 +182,8 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
 - **Inside:** a simple list — site icon, title and domain, ↗. Rows without a link show just the title.
 - **Tabs:** the chips at the top are **Social media** (opens first), **Le Mage** and **Le Dot**.
   Le Mage is a gallery of images, saved exactly as they are (up to 4.4 MB). They're kept in Notion
-  as the row's page cover, not in the public assets repo. Right-click or hold one to delete it.
+  as the row's page cover, not in the public assets repo. A small copy (the row's page icon) is
+  shown in the grid so it opens fast; opening an image loads the original. Right-click or hold one to delete it.
   Le Dot rows are a name and a description, and it has its own search box. Change the tabs in
   `tabs` in `src/config.js` and `ARCHIVE_TABS` in `lib/notion.js`.
 - **Adding:** the **Add** button adds to the open tab. Its form has just **Title** and **URL**,

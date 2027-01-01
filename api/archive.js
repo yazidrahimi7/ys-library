@@ -7,7 +7,9 @@
                      not both empty), or for Le Dot { title, description, tab }.
                      For Le Mage: the image file itself as the body
                      (application/octet-stream), with its tab and title in the
-                     X-Tab and X-Title headers (URL-encoded)
+                     X-Tab and X-Title headers (URL-encoded). A small
+                     preview may follow the image in the same body; X-Preview
+                     is then its size in bytes
   DELETE ?id=<id>  → remove one (unticks "Published" in Notion, so it's
                      hidden but not lost — tick it again to bring it back)
 
@@ -77,12 +79,18 @@ export default async function handler(req, res) {
     if (Buffer.isBuffer(req.body)) {
       const tab = decode(req.headers["x-tab"]);
       const title = decode(req.headers["x-title"]).trim() || `Image ${new Date().toISOString().slice(0, 10)}`;
-      const contentType = imageType(req.body);
+      // The preview, if any, is at the end
+      const size = Number(req.headers["x-preview"]) || 0;
+      if (!Number.isInteger(size) || size < 0 || size >= req.body.length) return res.status(400).json({ error: "Bad preview" });
+      const bytes = req.body.subarray(0, req.body.length - size);
+      const small = req.body.subarray(req.body.length - size);
+      const contentType = imageType(bytes);
+      const preview = size && imageType(small) ? { bytes: small, contentType: imageType(small) } : null;
       if (!ARCHIVE_TABS.includes(tab)) return res.status(400).json({ error: "That tab doesn't exist." });
       if (title.length > LIMITS.title) return res.status(400).json({ error: "That's too long." });
       if (!contentType) return res.status(400).json({ error: "Please choose a JPG, PNG, WebP, GIF or AVIF image." });
-      if (req.body.length > MAX_IMAGE_BYTES) return res.status(400).json({ error: "That image is over 4.4 MB." });
-      const card = await createArchiveImage(notion, { title, tab, bytes: req.body, contentType });
+      if (bytes.length > MAX_IMAGE_BYTES) return res.status(400).json({ error: "That image is over 4.4 MB." });
+      const card = await createArchiveImage(notion, { title, tab, bytes, contentType, preview });
       return res.status(200).json({ ok: true, card });
     }
 
@@ -127,13 +135,17 @@ function readable(card) {
 async function scrambleOldNotes(notion, cards) {
   if (!hasKey()) return;
   const plain = (text) => text && !isSealed(text);
-  const todo = cards.filter((c) => isSecret(c) && (plain(c.title) || plain(c.description))).slice(0, 10);
-  for (const card of todo) {
+  const todo = cards.filter((c) => isSecret(c) && (plain(c.title) || plain(c.description))).slice(0, 40);
+  const next = async () => {
+    const card = todo.shift();
+    if (!card) return;
     const scrambled = (text) => (plain(text) ? seal(text) : text);
-    const next = { title: scrambled(card.title), description: scrambled(card.description) };
+    const text = { title: scrambled(card.title), description: scrambled(card.description) };
     // If this fails the note simply stays as it was, until next time
-    await setText(notion, card.id, next).catch((err) => console.error(err));
-  }
+    await setText(notion, card.id, text).catch((err) => console.error(err));
+    await next();
+  };
+  await Promise.all([next(), next(), next()]);   // Notion allows about 3 a second
 }
 
 // What kind of image a file really is, from its first bytes ("" = not one)
