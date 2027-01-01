@@ -63,7 +63,7 @@ export default async function handler(req, res) {
         return res.status(422).json({ error: "The website is offline or the page is gone." });
       }
       try {
-        ({ image, kind } = await photograph(github, row.url, { fresh: true }));
+        ({ image, kind } = await photograph(github, row.url, { byHand: true }));
       } catch (err) {
         if (!(err instanceof NoPictureError)) throw err;
         console.error(err);
