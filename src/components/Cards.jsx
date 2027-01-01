@@ -5,7 +5,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { displayTitle, domainOf } from "../lib/cards.js";
 import Icon from "./Icon.jsx";
-import CardMenu from "./CardMenu.jsx";
 // _archive's swipe list only loads once the folder is opened (it brings
 // its own libraries, which the rest of the site doesn't need)
 const ArchiveList = lazy(() => import("./ArchiveList.jsx"));
@@ -34,17 +33,16 @@ export function SectionHead({ title, viewAll, note }) {
 export function Card({ item, list, onOpenImage }) {
   // Clicking anywhere on the card opens the website in a new tab (the title
   // link stretches over the card) — or, for an uploaded image, enlarges it.
-  const view = () => {
-    const images = list.filter((c) => !c.url);
-    onOpenImage(images, images.indexOf(item));
-  };
   const linkProps = item.url
     ? { href: item.url, target: "_blank", rel: "noopener" }
-    : { href: "#", onClick: (e) => { e.preventDefault(); view(); } };
+    : { href: "#", onClick: (e) => {
+        e.preventDefault();
+        const images = list.filter((c) => !c.url);
+        onOpenImage(images, images.indexOf(item));
+      } };
 
   return (
-    <CardMenu item={item} onView={view}>
-    <article className="card">
+    <article className="card" data-card={item.id}>
       {/* The Notion "thumbnail" link, or an automatic screenshot (api/thumb.js) */}
       <div className="card-frame">
         <LazyImage className="card-thumb" src={item.thumbnail || `/api/thumb?id=${encodeURIComponent(item.id)}`} />
@@ -60,7 +58,6 @@ export function Card({ item, list, onOpenImage }) {
       </div>
       {SHOW_DESCRIPTION && item.description && <p className="card-desc">{item.description}</p>}
     </article>
-    </CardMenu>
   );
 }
 
@@ -117,11 +114,9 @@ export function Masonry({ items, onOpenImage }) {
       {columns.map((col, c) => (
         <div className="masonry-col" key={c}>
           {col.map(([item, i]) => (
-            <CardMenu item={item} onView={() => onOpenImage(items, i)} key={`${item.id}-${i}`}>
-              <button className="shot" aria-label={`View ${displayTitle(item.title)}`} onClick={() => onOpenImage(items, i)}>
-                <LazyImage className="shot-img" src={item.thumbnail} />
-              </button>
-            </CardMenu>
+            <button className="shot" data-card={item.id} key={`${item.id}-${i}`} aria-label={`View ${displayTitle(item.title)}`} onClick={() => onOpenImage(items, i)}>
+              <LazyImage className="shot-img" src={item.thumbnail} />
+            </button>
           ))}
         </div>
       ))}
@@ -152,22 +147,19 @@ export function LinkList({ items, onDelete }) {
   }
   return (
     <div className="link-list">
-      {items.map((item, i) => (
-        <CardMenu item={item} key={`${item.id}-${i}`}><LinkRow item={item} /></CardMenu>
-      ))}
+      {items.map((item, i) => <LinkRow key={`${item.id}-${i}`} item={item} />)}
     </div>
   );
 }
 
-// `rest` carries what the right-click menu adds to the row
-function LinkRow({ item, bare = false, ...rest }) {
+function LinkRow({ item, bare = false }) {
   // Archive rows may have no link: then the row is plain text.
   // Inside a swipe row ("bare") the swipe row draws the padding and lines,
   // and the link can't be dragged (so a mouse drag swipes instead).
   const Tag = item.url ? "a" : "div";
   const linkProps = item.url ? { href: item.url, target: "_blank", rel: "noopener", draggable: false } : {};
   return (
-    <Tag className={"link-row" + (bare ? " is-bare" : "")} {...linkProps} {...rest}>
+    <Tag className={"link-row" + (bare ? " is-bare" : "")} {...linkProps} data-card={bare ? undefined : item.id}>
       <span className="link-icon">{item.url ? <Favicon url={item.url} /> : <Icon name="type" />}</span>
       <span className="link-text">
         <span className="link-title">{displayTitle(item.title) || domainOf(item.url)}</span>

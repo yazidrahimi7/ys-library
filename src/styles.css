@@ -69,6 +69,12 @@ body {
 :where(h1, h2, h3) { text-wrap: balance; }
 :where(p) { text-wrap: pretty; }
 
+/* Text can't be selected (a right-click or long press would select whole
+   cards), except where you type */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+[data-card], [data-card] * { -webkit-touch-callout: none; }   /* iPhone: our menu, not the link preview */
+
 button { font: inherit; color: inherit; cursor: pointer; }
 [hidden] { display: none !important; }   /* "hidden" always wins over display rules */
 a { color: inherit; }
@@ -920,10 +926,12 @@ div.shot-img { height: 240px; background: var(--mid); }
     z-index: 20;
     width: min(320px, 85vw);
     transform: translateX(-100%);        /* moved by src/lib/useDrawer.js */
+    will-change: transform;              /* its own layer, so sliding doesn't redraw the page */
+    box-shadow: -60px 0 0 var(--bg);     /* covers the gap when pulled past the edge */
     touch-action: pan-y;                 /* sideways drags move the drawer */
     overscroll-behavior: contain;
   }
-  html:has(.sidebar.is-open) { overflow: hidden; }   /* the page behind stays still */
+  html.drawer-open { overflow: hidden; }   /* the page behind stays still (class set by useDrawer.js) */
 
   .sidebar-backdrop {
     display: block;
@@ -933,6 +941,7 @@ div.shot-img { height: 240px; background: var(--mid); }
     background: rgba(0, 0, 0, 0.6);
     opacity: 0;
     pointer-events: none;
+    will-change: opacity;
     touch-action: none;
   }
   .sidebar.is-open + .sidebar-backdrop { pointer-events: auto; }
@@ -1321,6 +1330,12 @@ div.shot-img { height: 240px; background: var(--mid); }
 
 /* ---------- Presses: answer on touch-down, not on release ---------- */
 a, button, label, .card { -webkit-tap-highlight-color: transparent; }
+/* Cards off the screen aren't drawn until you scroll near them: about twice as
+   smooth. The size is a card's height without its padding, so the page length
+   stays right until then. */
+.card { content-visibility: auto; contain-intrinsic-size: auto 187px; }
+@media (max-width: 1199px) { .card { contain-intrinsic-size: auto 158px; } }
+@media (max-width: 767px) { .card { contain-intrinsic-size: auto 222px; } }
 .card-frame { overflow: hidden; transition: transform 260ms var(--ease-out); }
 .card-thumb { transform-origin: 50% 0; transition: transform 500ms var(--ease-out); }
 /* Pointing at a card zooms its picture inside the frame. 1 = no zoom */
@@ -1382,8 +1397,8 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .menu-line { height: 1px; margin: 4px 6px; background: var(--border); }
 @media (hover: none) { .menu-item { padding: 12px; } }
 /* The card stays lit while its menu is open */
-.card[data-state="open"] { background: var(--hover); }
-.link-row[data-state="open"] { background: var(--mid); }
+.card[data-menu] { background: var(--hover); }
+.link-row[data-menu] { background: var(--mid); }
 @keyframes menu-in { from { opacity: 0; transform: scale(0.94); } }
 @keyframes menu-out { to { opacity: 0; transform: scale(0.97); } }
 @media (prefers-reduced-motion: reduce) {

@@ -9,6 +9,7 @@ import { animate } from "motion/react";
 const SMALL = "(max-width: 1199px)";
 const CALM = "(prefers-reduced-motion: reduce)";
 const START_AFTER = 10;                 // px of sideways travel before it counts as a drag
+const CLOSE_AT = 0.4;                   // let go past this part of its width and it closes
 const SPRING = { type: "spring", bounce: 0, visualDuration: 0.3 };
 
 // Where a flick would come to rest (Apple's scroll deceleration), in px
@@ -30,25 +31,31 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
     const calm = window.matchMedia(CALM);
     let x = 0;                          // 0 = open, -width = closed
     let running = null;
+    let heading = openRef.current;      // where the current slide is going
     let drag = null;
     let speed = 0;                      // release speed, handed to the next spring
-    const width = () => el.offsetWidth;
+    let size = 0;                       // the drawer's width, measured once (not on every frame)
+    const width = () => size || (size = el.offsetWidth);
 
     const paint = (value) => {
       x = value;
-      el.style.transform = `translateX(${x}px)`;
+      el.style.transform = `translate3d(${x}px, 0, 0)`;
       shade.style.opacity = Math.max(0, Math.min(1, 1 + x / width()));
     };
+    const freeze = (on) => document.documentElement.classList.toggle("drawer-open", on);
     const stop = () => { running?.stop(); running = null; };
     const settle = () => {
       if (!small.matches) return;
       stop();
       const isOpen = openRef.current;
+      heading = isOpen;
       const target = isOpen ? 0 : -width() - 1;
       const velocity = speed;
       speed = 0;
       el.style.visibility = "visible";
-      const done = () => { running = null; if (!isOpen) el.style.visibility = "hidden"; };
+      // The page behind is frozen only once the slide is over: doing it at the
+      // start makes the browser lay out the page mid-slide, which stutters
+      const done = () => { running = null; freeze(isOpen); if (!isOpen) el.style.visibility = "hidden"; };
       if (calm.matches) {               // reduced motion: fade instead of slide
         if (isOpen) paint(0);
         running = animate(isOpen ? 0 : 1, isOpen ? 1 : 0, {
@@ -65,6 +72,8 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
     const layout = () => {
       stop();
       drag = null;
+      size = 0;
+      freeze(small.matches && openRef.current);
       el.style.opacity = "";
       if (!small.matches) {
         el.style.transform = el.style.visibility = shade.style.opacity = "";
@@ -96,7 +105,9 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
         if (dy > START_AFTER && dy > Math.abs(dx)) return end(false);   // scrolling the menu
         if (Math.abs(dx) < START_AFTER) return;
         drag.active = true;
-        drag.x0 += Math.sign(dx) * START_AFTER;   // no jump when it takes hold
+        // Take hold from here. Phones report the first move late (often 15-30px
+        // along), so counting from where the finger landed made it jump.
+        drag.x0 = e.clientX;
         drag.target.setPointerCapture(e.pointerId);
       }
       drag.samples.push([e.timeStamp, e.clientX]);
@@ -115,15 +126,20 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
       const [first, last] = [samples[0], samples[samples.length - 1]];
       const still = !e || e.timeStamp - last[0] > 80;   // paused before letting go
       speed = released && !still && last[0] > first[0] ? ((last[1] - first[1]) / (last[0] - first[0])) * 1000 : 0;
-      if (released && x + project(speed) < -width() / 2) closeRef.current();
-      else settle();
+      if (released && x + project(speed) < -width() * CLOSE_AT) {
+        openRef.current = false;
+        settle();                       // slide on right away...
+        closeRef.current();             // ...then tell the page
+      } else settle();
     }
     const onUp = (e) => { if (drag && e.pointerId === drag.id) end(true, e); };
     const onCancel = (e) => { if (drag && e.pointerId === drag.id) end(false); };
     const onKey = (e) => { if (e.key === "Escape" && small.matches && openRef.current && !document.querySelector("dialog[open]")) closeRef.current(); };
 
     layout();
-    api.current = { settle };
+    // Already sliding there (let go of a drag)? Leave that slide alone
+    const goTo = () => { if (!running || heading !== openRef.current) settle(); };
+    api.current = { settle: goTo };
     small.addEventListener("change", layout);
     window.addEventListener("resize", onResize);
     document.addEventListener("keydown", onKey);
@@ -135,6 +151,7 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
     }
     return () => {
       stop();
+      freeze(false);
       small.removeEventListener("change", layout);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("keydown", onKey);

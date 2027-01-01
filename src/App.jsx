@@ -2,7 +2,7 @@
   APP — page state and what shows where.
   Pages come from the address: #all, #web, #figma… (see src/config.js).
 */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import config, { allCategories, isGallery, isLocked } from "./config.js";
 import { cardsFor, displayTitle, hasTag, isFeatured, loadCards, matches, savedPassword, sortCards } from "./lib/cards.js";
 import { deleteFromArchive } from "./lib/archive.js";
@@ -13,10 +13,12 @@ import { CardGrid, EmptyState, LinkList, Masonry, SectionHead, Skeleton } from "
 import FormDialog from "./components/FormDialog.jsx";
 import PinDialog from "./components/PinDialog.jsx";
 import PasswordDialog from "./components/PasswordDialog.jsx";
-import { RemoveCardContext } from "./components/CardMenu.jsx";
 import Lightbox from "./components/Lightbox.jsx";
 import { useToast } from "./components/Toast.jsx";
 import { useScreenshotReminder } from "./lib/useScreenshotReminder.js";
+
+// The right-click menu is downloaded after the cards are on screen
+const CardMenu = lazy(() => import("./components/CardMenu.jsx"));
 
 // How many cards each category shows on the "All" page before "View all"
 const PREVIEW_COUNT = 8;
@@ -49,6 +51,7 @@ export default function App() {
   const [formOpen, setFormOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [removing, setRemoving] = useState(null);   // card waiting for the password
+  const contentRef = useRef(null);
   const [viewer, setViewer] = useState(null);   // { items, index } in the image viewer
 
   useScreenshotReminder(cards, toast);
@@ -290,7 +293,8 @@ export default function App() {
           ctaLabel={ctaLabel}
           page={query ? "Search" : active?.name || "All"}
         />
-        <div id="content"><RemoveCardContext.Provider value={onRemove}>{content}</RemoveCardContext.Provider></div>
+        <div id="content" ref={contentRef}>{content}</div>
+        {loaded && <Suspense fallback={null}><CardMenu area={contentRef} cards={cards} onRemove={onRemove} /></Suspense>}
       </main>
 
       <FormDialog
