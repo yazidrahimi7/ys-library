@@ -8,7 +8,7 @@ import { cardsFor, displayTitle, hasTag, isFeatured, loadCards, matches, savedPa
 import { deleteFromArchive } from "./lib/archive.js";
 import {
   PasswordError, rememberPicture, rememberRemoved, removeCard, restoreCard, restoreScreenshot,
-  retakeScreenshot, withNewPictures, withoutRemoved,
+  newPicture, withNewPictures, withoutRemoved,
 } from "./lib/removeCard.js";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
@@ -166,29 +166,32 @@ export default function App() {
     }
   }, [toast]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Retake screenshot, from the same menu. It takes 10-30 seconds: the card
+  // Retake screenshot and Use social preview, from the same menu. It takes 10-30 seconds: the card
   // shimmers meanwhile, and keeps its old picture if the new one fails.
   const setPicture = (item, thumbnail) => {
     rememberPicture(item.id, thumbnail);
     setCards((list) => list.map((c) => (c.id === item.id ? { ...c, thumbnail } : c)));
   };
-  const retake = async (item, password) => {
+  const retake = async (item, action, password) => {
     const busy = (on) => setRetaking((ids) => { const next = new Set(ids); on ? next.add(item.id) : next.delete(item.id); return next; });
     const name = displayTitle(item.title);
     busy(true);
-    toast(`Taking a new screenshot of “${name}”…`, { icon: "camera" });
+    toast(action === "preview" ? `Getting the preview of “${name}”…` : `Taking a new screenshot of “${name}”…`, { icon: "camera" });
     try {
-      const { thumbnail, previous } = await retakeScreenshot(item.id, password);
+      const { thumbnail, previous, kind } = await newPicture(item.id, action === "preview" ? "preview" : "screenshot", password);
       await new Promise((done) => {                // load it first, so it swaps in at once
         const img = new Image();
         img.onload = img.onerror = done;
         img.src = thumbnail;
       });
       setPicture(item, thumbnail);
-      toast(`New screenshot of “${name}”`, { action: { label: "Undo", onClick: () => undoRetake(item, previous) } });
+      const message = kind === "screenshot" ? `New screenshot of “${name}”`
+        : action === "preview" ? `“${name}” now uses its social preview`
+        : `Screenshot blocked, so “${name}” uses its social preview`;
+      toast(message, { action: { label: "Undo", onClick: () => undoRetake(item, previous) } });
     } catch (err) {
       if (err instanceof PasswordError) throw err;
-      toast(`No new screenshot. ${err.message}`, { error: true });
+      toast(`No new picture. ${err.message}`, { error: true });
     } finally {
       busy(false);
     }
@@ -202,10 +205,10 @@ export default function App() {
       toast(`Couldn't undo: ${err.message}`, { error: true });
     }
   };
-  const onRetake = (item) => {
+  const onRetake = (item, action) => {
     const password = savedPassword();
-    if (!password) return setAsking({ item, action: "retake" });
-    retake(item, password).catch(() => setAsking({ item, action: "retake" }));   // wrong password
+    if (!password) return setAsking({ item, action });
+    retake(item, action, password).catch(() => setAsking({ item, action }));   // wrong password
   };
 
   const withPassword = async (password) => {
@@ -217,7 +220,7 @@ export default function App() {
       sayRemoved(item);
     } else {
       // Close once the password is accepted or the work is under way; a wrong one answers in ~2 s
-      const work = retake(item, password);
+      const work = retake(item, action, password);
       await Promise.race([work, new Promise((r) => setTimeout(r, 4000))]);
       setAsking(null);
       work.catch(() => setAsking({ item, action }));

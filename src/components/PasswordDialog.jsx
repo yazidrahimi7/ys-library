@@ -22,6 +22,12 @@ const ACTIONS = {
     button: "Retake",
     busy: "Checking…",
   },
+  preview: {
+    heading: (title) => `New picture for “${title}”?`,
+    note: "Uses the website's social preview image and saves it in Notion.",
+    button: "Use preview",
+    busy: "Checking…",
+  },
 };
 
 export default function PasswordDialog({ request, onConfirm, onClose }) {

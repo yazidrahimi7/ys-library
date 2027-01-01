@@ -9,12 +9,14 @@ export class PasswordError extends Error {}
 
 export const removeCard = (id, password) => send("card", "DELETE", id, password);
 export const restoreCard = (id) => send("card", "POST", id);
-// Answers { thumbnail, previous }: the new picture's link and the old one
-export const retakeScreenshot = (id, password) => send("retake", "POST", id, password);
+// `kind`: "screenshot", or "preview" for the website's social preview image.
+// Answers { thumbnail, previous, kind }: the new picture's link, the old one,
+// and which kind it became (a failed screenshot falls back to the preview)
+export const newPicture = (id, kind, password) => send("retake", "POST", id, password, undefined, `&kind=${kind}`);
 export const restoreScreenshot = (id, thumbnail) => send("retake", "PUT", id, undefined, { thumbnail });
 
-async function send(api, method, id, password = savedPassword(), body) {
-  const res = await fetch(`/api/${api}?id=${encodeURIComponent(id)}`, {
+async function send(api, method, id, password = savedPassword(), body, extra = "") {
+  const res = await fetch(`/api/${api}?id=${encodeURIComponent(id)}${extra}`, {
     method,
     headers: { "X-Upload-Password": password, ...(body && { "Content-Type": "application/json" }) },
     body: body && JSON.stringify(body),

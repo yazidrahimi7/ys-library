@@ -139,9 +139,15 @@ export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) 
             <Menu.Separator className="menu-line" />
             {/* Only where there's a picture: not for uploads or list rows */}
             {item.url && spot.current?.classList.contains("card") && (
-              <Menu.Item className="menu-item" disabled={retaking.has(item.id)} onSelect={() => onRetake(item)}>
-                <Icon name="camera" /> {retaking.has(item.id) ? "Retaking…" : "Retake screenshot"}
-              </Menu.Item>
+              <>
+                <Menu.Item className="menu-item" disabled={retaking.has(item.id)} onSelect={() => onRetake(item, "retake")}>
+                  <Icon name="camera" /> {retaking.has(item.id) ? "Working…" : "Retake screenshot"}
+                </Menu.Item>
+                {/* The picture WhatsApp shows for the link */}
+                <Menu.Item className="menu-item" disabled={retaking.has(item.id)} onSelect={() => onRetake(item, "preview")}>
+                  <Icon name="share" /> Use social preview
+                </Menu.Item>
+              </>
             )}
             <Menu.Item className="menu-item is-danger" onSelect={() => onRemove(item)}><Icon name="trash" /> Delete</Menu.Item>
           </Menu.Content>

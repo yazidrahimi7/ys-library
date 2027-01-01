@@ -4,7 +4,7 @@
 */
 import {
   ArrowRight, ArrowUpRight, Camera, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX,
-  Copy, Delete, Image, Info, Lock, LockOpen, Maximize2, Menu, Plus, Search, Trash2, Type, X,
+  Copy, Delete, Image, Info, Lock, LockOpen, Maximize2, Menu, Plus, Search, Share2, Trash2, Type, X,
 } from "lucide-react";
 
 const ICONS = {
@@ -26,6 +26,7 @@ const ICONS = {
   menu: Menu,
   plus: Plus,
   search: Search,
+  share: Share2,
   trash: Trash2,
   type: Type,
   x: X,
