@@ -18,10 +18,14 @@
   Archive rows are Notion rows tagged "_archive" (ARCHIVE_TAG in
   lib/notion.js). They're never sent by /api/cards or saved in
   data/cms.json, so only someone with the PIN can see them.
+
+  Notes in SECRET_TABS (Le Dot) are scrambled in Notion and readable here, with
+  the ARCHIVE_KEY Environment Variable (see lib/secret.js).
 */
 
 import { timingSafeEqual } from "node:crypto";
-import { ARCHIVE_TABS, createArchiveImage, fetchPublishedCards, createArchiveRow, fetchRow, setPublished } from "../lib/notion.js";
+import { ARCHIVE_TABS, createArchiveImage, fetchPublishedCards, createArchiveRow, fetchRow, SECRET_TABS, setPublished, setText } from "../lib/notion.js";
+import { hasKey, isSealed, seal, unseal } from "../lib/secret.js";
 
 // Length limits (characters)
 const LIMITS = { title: 200, url: 1000, description: 2000 };
@@ -53,7 +57,8 @@ export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
       const cards = await fetchPublishedCards(notion, { archived: true });
-      return res.status(200).json({ cards });
+      await scrambleOldNotes(notion, cards);
+      return res.status(200).json({ cards: cards.map(readable) });
     }
 
     if (req.method === "DELETE") {
@@ -92,11 +97,42 @@ export default async function handler(req, res) {
     if (url && !isWebLink(url)) return res.status(400).json({ error: "That link doesn't look right." });
     if (title.length > LIMITS.title || url.length > LIMITS.url || description.length > LIMITS.description) return res.status(400).json({ error: "That's too long." });
 
-    const card = await createArchiveRow(notion, { title, url, description, tab });
+    const secret = SECRET_TABS.includes(tab);
+    // Never save a readable copy by accident
+    if (secret && !hasKey()) return res.status(500).json({ error: `${tab} isn't set up yet: add ARCHIVE_KEY in Vercel, then redeploy.` });
+    const saved = secret ? { title: seal(title), description: seal(description) } : { title, description };
+    const row = await createArchiveRow(notion, { ...saved, url, tab });
+    const card = { ...row, title, description };
     res.status(200).json({ ok: true, card });
   } catch (err) {
     console.error(err);
     res.status(502).json({ error: "Something went wrong. Please try again." });
+  }
+}
+
+const isSecret = (card) => card.types.some((t) => SECRET_TABS.some((s) => s.toLowerCase() === t.toLowerCase()));
+
+// A scrambled card → the real text
+function readable(card) {
+  if (!isSealed(card.title) && !isSealed(card.description)) return card;
+  try {
+    return { ...card, title: unseal(card.title), description: unseal(card.description) };
+  } catch {
+    return { ...card, title: "Can't read this note", description: "It needs the ARCHIVE_KEY it was saved with." };
+  }
+}
+
+// Notes that are still readable in Notion (from before, or typed there) get
+// scrambled when the folder is opened, a few at a time
+async function scrambleOldNotes(notion, cards) {
+  if (!hasKey()) return;
+  const plain = (text) => text && !isSealed(text);
+  const todo = cards.filter((c) => isSecret(c) && (plain(c.title) || plain(c.description))).slice(0, 10);
+  for (const card of todo) {
+    const scrambled = (text) => (plain(text) ? seal(text) : text);
+    const next = { title: scrambled(card.title), description: scrambled(card.description) };
+    // If this fails the note simply stays as it was, until next time
+    await setText(notion, card.id, next).catch((err) => console.error(err));
   }
 }
 

@@ -148,6 +148,7 @@ with access to **only** `ys-library-assets` and **Contents: Read and write**. In
 - `CRON_SECRET` = any long random text (protects the daily catch-up run)
 - `UPLOAD_PASSWORD` = your upload password (for uploading to the Screenshots gallery)
 - `ARCHIVE_PIN` = your 6-digit PIN for the private `_archive` folder
+- `ARCHIVE_KEY` = long random text that scrambles Le Dot notes in Notion (keep a copy!)
 
 ## Screenshots gallery
 
@@ -196,6 +197,11 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   **Delete** button; swiping past half the row deletes it straight away. On desktop, press and
   hold a row to show Delete. Deleting unticks `Published` in Notion (the row isn't erased —
   tick it again to bring it back), and a toast confirms it.
+- **Scrambled in Notion:** names and descriptions in **Le Dot** are encrypted (AES-256) before they're
+  saved, so Notion only shows `enc1:…`. The site shows them normally after the PIN. Notes typed
+  straight in Notion are scrambled the next time you open the folder. Needs `ARCHIVE_KEY` in Vercel:
+  a long random text (32+ characters). **Without that key the notes can't be read again**, so keep a
+  copy in a safe place and never change it. Which tabs: `SECRET_TABS` in `lib/notion.js`.
 - You can also add rows straight in Notion: `type` = `_archive`, `Published` ticked. For the other
   tabs, add the tag `Le Mage` or `Le Dot` too.
 
