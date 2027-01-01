@@ -42,10 +42,9 @@ export default function App() {
   const [activeId, setActiveId] = useState(idFromHash);
   const [query, setQuery] = useState("");
   const [openGroups, setOpenGroups] = useState(() => {
-    const open = new Set(config.groups.filter((g) => g.open).map((g) => g.name));
-    const g = groupOf(idFromHash());
-    if (g) open.add(g.name);
-    return open;
+    // One group at a time: the current page's, or the one marked `open` in config.js
+    const g = groupOf(idFromHash()) || config.groups.find((g) => g.open);
+    return new Set(g ? [g.name] : []);
   });
   // The locked folder (_archive): its PIN once entered, and its rows.
   // Kept in memory only, so it locks again on reload or when you leave.
@@ -93,7 +92,7 @@ export default function App() {
       if (isLocked(byId(activeRef.current)) && !isLocked(byId(id))) lock();
       setActiveId(id);
       const g = groupOf(id);
-      if (g) setOpenGroups((s) => (s.has(g.name) ? s : new Set(s).add(g.name)));
+      if (g) setOpenGroups((s) => (s.has(g.name) ? s : new Set([g.name])));
       window.scrollTo({ top: 0 });
     };
     window.addEventListener("hashchange", onHash);
@@ -118,12 +117,8 @@ export default function App() {
     setQuery("");
     if (location.hash !== "#" + id) location.hash = id;
   };
-  const toggleGroup = (name) =>
-    setOpenGroups((s) => {
-      const next = new Set(s);
-      next.has(name) ? next.delete(name) : next.add(name);
-      return next;
-    });
+  // Opening a group closes the one that was open
+  const toggleGroup = (name) => setOpenGroups((s) => new Set(s.has(name) ? [] : [name]));
   const openForm = () => { setSidebarOpen(false); setFormOpen(true); };
   // To add a sound when the sidebar opens: put the file in public/sounds/
   // and call playSound("name") from src/lib/sound.js here

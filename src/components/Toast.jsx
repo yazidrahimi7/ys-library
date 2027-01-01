@@ -7,6 +7,7 @@
 */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
+import { haptic } from "../lib/haptics.js";
 
 const TOAST_MS = 4000;
 const TOAST_ACTION_MS = 8000;
@@ -23,6 +24,8 @@ export function ToastProvider({ children }) {
   }, []);
 
   const show = useCallback((message, { error = false, icon = null, stay = false, onDismiss = null, action = null } = {}) => {
+    if (error) haptic("error");
+    else if (!icon) haptic("success");   // not for reminders and "working on it"
     const id = Date.now() + Math.random();
     // One at a time: the previous one leaves as the new one arrives
     setToasts((list) => [...list.map((t) => ({ ...t, leaving: true })), { id, message, error, icon, onDismiss, action, leaving: false }]);

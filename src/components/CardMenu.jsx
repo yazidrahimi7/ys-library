@@ -12,6 +12,7 @@ import * as Menu from "@radix-ui/react-context-menu";
 import Icon from "./Icon.jsx";
 import { useToast } from "./Toast.jsx";
 import { displayTitle } from "../lib/cards.js";
+import { haptic } from "../lib/haptics.js";
 
 const LONG_PRESS_MS = 550;
 const MOVED = 10;   // px: more than this is a scroll, not a long press
@@ -59,7 +60,7 @@ export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) 
       const { clientX: x, clientY: y } = e;
       press = { x, y, timer: setTimeout(() => {
         press = null;
-        if (openAt(el, x, y)) swallowUntil = performance.now() + 1500;
+        if (openAt(el, x, y)) { swallowUntil = performance.now() + 1500; haptic("press"); }
       }, LONG_PRESS_MS) };
     };
     const onMove = (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVED) cancel(); };

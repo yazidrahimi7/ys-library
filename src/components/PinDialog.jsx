@@ -5,6 +5,7 @@
 */
 import { useEffect, useRef, useState } from "react";
 import { fetchArchive, PinError } from "../lib/archive.js";
+import { haptic } from "../lib/haptics.js";
 import { useDialog } from "../lib/useDialog.js";
 import Icon from "./Icon.jsx";
 import Otp from "./Otp.tsx";
@@ -30,6 +31,7 @@ export default function PinDialog({ open, onClose, onUnlock }) {
     setText({ message: PIN_TEXT, error: false });
     try {
       result.current = await fetchArchive(pin);
+      haptic("success");
       return true;
     } catch (err) {
       if (err instanceof PinError) return false;
@@ -52,7 +54,7 @@ export default function PinDialog({ open, onClose, onUnlock }) {
             keypad
             verify={verify}
             onDone={(pin) => onUnlock(pin, result.current || [])}
-            onReject={(err) => setText({ message: err?.message || "Wrong PIN. Try again.", error: true })}
+            onReject={(err) => { haptic("error"); setText({ message: err?.message || "Wrong PIN. Try again.", error: true }); }}
           />
         )}
       </div>

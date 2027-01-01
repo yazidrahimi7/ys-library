@@ -8,7 +8,7 @@
     exactly (e.g. "Web"), or its cards won't show up there.
   - `id` is used in the page address (#web). Keep it short, lowercase,
     no spaces.
-  - `open: true` shows a group expanded when the page loads.
+  - `open: true` shows a group expanded when the page loads (one at a time).
   - `locked: true` makes a private folder: double-click to open, then enter
     the 6-digit PIN (see api/archive.js). Its cards show as a list.
   - `layout: "gallery"` shows the category as an image gallery (masonry)

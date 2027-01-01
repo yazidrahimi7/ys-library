@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import { ToastProvider } from "./components/Toast.jsx";
+import { startHaptics } from "./lib/haptics.js";
 // uiarc's shared tokens first, then the site's own styles (which win where names overlap)
 import "@/components/arc/foundation.css";
 import "./styles.css";
@@ -18,6 +19,8 @@ document.addEventListener("touchmove", (e) => {
 
 // iPhone Safari only shows pressed (:active) styles when the page listens for touches
 document.addEventListener("touchstart", () => {}, { passive: true });
+
+startHaptics();   // a small vibration on every tap (phones)
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
