@@ -45,7 +45,13 @@ export function Card({ item, list, onOpenImage }) {
     <article className="card" data-card={item.id}>
       {/* The Notion "thumbnail" link, or an automatic screenshot (api/thumb.js) */}
       <div className="card-frame">
-        <LazyImage className="card-thumb" src={item.thumbnail || `/api/thumb?id=${encodeURIComponent(item.id)}`} />
+        <LazyImage
+          key={item.thumbnail}   // a new picture starts afresh
+          className="card-thumb"
+          src={item.thumbnail || `/api/thumb?id=${encodeURIComponent(item.id)}`}
+          standIn={item.url && <NoPicture url={item.url} />}
+          showStandIn={!item.thumbnail}
+        />
       </div>
       <div className="card-foot">
         {item.url && <Favicon url={item.url} />}
@@ -69,20 +75,37 @@ export function CardGrid({ cards, onOpenImage }) {
   );
 }
 
-// An image that shimmers until it loads, and becomes a grey box if it fails
-export function LazyImage({ className, src, alt = "" }) {
-  const [state, setState] = useState("loading");
+// An image that shimmers until it loads. If it fails it's tried once more, and
+// then `standIn` (or a grey box) takes its place. With `showStandIn` the
+// stand-in is there from the start, until the image turns up.
+export function LazyImage({ className, src, alt = "", standIn = null, showStandIn = false }) {
+  const [state, setState] = useState("loading");   // loading → (retry) → loaded / failed
   useEffect(() => setState("loading"), [src]);
-  if (state === "failed") return <div className={className} />;
-  return (
+  const waiting = state === "loading" || state === "retry";
+  const cover = standIn && <div className={className + " card-blank"}>{standIn}</div>;
+  if (state === "failed") return cover || <div className={className} />;
+  const img = (
     <img
-      className={className + (state === "loading" ? " is-loading" : "")}
-      src={src}
+      key={state === "retry" ? "retry" : "first"}
+      className={className + (waiting ? (showStandIn && cover ? " is-behind" : " is-loading") : "")}
+      src={state === "retry" ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : src}
       alt={alt}
       loading="lazy"
       onLoad={() => setState("loaded")}
-      onError={() => setState("failed")}
+      // No second try for automatic screenshots: each try takes seconds
+      onError={() => setState(state === "loading" && !showStandIn ? "retry" : "failed")}
     />
+  );
+  return waiting && showStandIn && cover ? <>{cover}{img}</> : img;
+}
+
+// Instead of a picture: the site's icon and address
+function NoPicture({ url }) {
+  return (
+    <>
+      <Favicon url={url} />
+      <span>{domainOf(url)}</span>
+    </>
   );
 }
 

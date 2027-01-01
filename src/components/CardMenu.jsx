@@ -1,7 +1,7 @@
 /*
   RIGHT-CLICK MENU for cards, list rows and gallery images (long press on
   phones and tablets). After shadcn's Context Menu, as listed on 21st.dev,
-  built on Radix. Delete asks for your password once (see App.jsx).
+  built on Radix. Retake and Delete ask for your password once (see App.jsx).
 
   One menu serves the whole page: anything inside `area` with a
   data-card="<id>" opens it. (A menu per card made the page slow.)
@@ -16,7 +16,7 @@ import { displayTitle } from "../lib/cards.js";
 const LONG_PRESS_MS = 550;
 const MOVED = 10;   // px: more than this is a scroll, not a long press
 
-export default function CardMenu({ area, cards, onRemove }) {
+export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) {
   const toast = useToast();
   const trigger = useRef(null);
   const spot = useRef(null);          // the card the menu belongs to
@@ -111,6 +111,12 @@ export default function CardMenu({ area, cards, onRemove }) {
               <Menu.Item className="menu-item" onSelect={view}><Icon name="maximize-2" /> View image</Menu.Item>
             )}
             <Menu.Separator className="menu-line" />
+            {/* Only where there's a picture: not for uploads or list rows */}
+            {item.url && spot.current?.classList.contains("card") && (
+              <Menu.Item className="menu-item" disabled={retaking.has(item.id)} onSelect={() => onRetake(item)}>
+                <Icon name="camera" /> {retaking.has(item.id) ? "Retaking…" : "Retake screenshot"}
+              </Menu.Item>
+            )}
             <Menu.Item className="menu-item is-danger" onSelect={() => onRemove(item)}><Icon name="trash" /> Delete</Menu.Item>
           </Menu.Content>
         </Menu.Portal>

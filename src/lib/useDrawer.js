@@ -3,14 +3,16 @@
   keeps the speed you let go with, and can be caught mid-slide.
   On desktop (1200px and up) the sidebar is always visible and this does nothing.
 */
-import { useEffect, useRef } from "react";
-import { animate } from "motion/react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 const SMALL = "(max-width: 1199px)";
 const CALM = "(prefers-reduced-motion: reduce)";
 const START_AFTER = 10;                 // px of sideways travel before it counts as a drag
 const CLOSE_AT = 0.4;                   // let go past this part of its width and it closes
-const SPRING = { type: "spring", bounce: 0, visualDuration: 0.3 };
+const OPEN_MS = 300;
+const CLOSE_MS = 220;                   // leaving is quicker than arriving
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const EASE_START = 1 / 0.22;            // how steeply that curve starts
 
 // Where a flick would come to rest (Apple's scroll deceleration), in px
 const project = (velocity, rate = 0.99) => ((velocity / 1000) * rate) / (1 - rate);
@@ -30,7 +32,8 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
     const small = window.matchMedia(SMALL);
     const calm = window.matchMedia(CALM);
     let x = 0;                          // 0 = open, -width = closed
-    let running = null;
+    let running = null;                 // the slide in progress
+    let shadeRunning = null;
     let heading = openRef.current;      // where the current slide is going
     let drag = null;
     let speed = 0;                      // release speed, handed to the next spring
@@ -43,29 +46,52 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
       shade.style.opacity = Math.max(0, Math.min(1, 1 + x / width()));
     };
     const freeze = (on) => document.documentElement.classList.toggle("drawer-open", on);
-    const stop = () => { running?.stop(); running = null; };
+    // Stop mid-slide and stay exactly where it is on the screen
+    const stop = () => {
+      if (!running) return;
+      const now = new DOMMatrix(getComputedStyle(el).transform).m41;
+      running.onfinish = null;
+      running.cancel();
+      shadeRunning?.cancel();
+      running = shadeRunning = null;
+      document.documentElement.classList.remove("drawer-moving");
+      paint(calm.matches ? x : now);
+    };
+    // The slide itself runs on the browser's own animation engine (off the main
+    // thread), so it stays smooth even while the page is busy.
     const settle = () => {
       if (!small.matches) return;
       stop();
       const isOpen = openRef.current;
       heading = isOpen;
       const target = isOpen ? 0 : -width() - 1;
+      const from = x;
       const velocity = speed;
       speed = 0;
       el.style.visibility = "visible";
+      document.documentElement.classList.add("drawer-moving");
+      const shadeFrom = shade.style.opacity || 0;
+      paint(target);                    // where it ends; the animation plays on top of this
+      const fade = { duration: 150, easing: "ease" };
+      let options = fade;
+      if (!calm.matches) {
+        const usual = isOpen ? OPEN_MS : CLOSE_MS;
+        // Let go at speed: pick the length that starts the slide at that same speed
+        const thrown = velocity * (target - from) > 0 ? (EASE_START * Math.abs(target - from) * 1000) / Math.abs(velocity) : usual;
+        options = { duration: Math.max(120, Math.min(usual, thrown)), easing: EASE };
+        running = el.animate({ transform: [`translate3d(${from}px, 0, 0)`, `translate3d(${target}px, 0, 0)`] }, options);
+      } else {                          // reduced motion: fade instead of slide
+        running = el.animate({ opacity: isOpen ? [0, 1] : [1, 0], transform: ["none", "none"] }, options);
+      }
+      shadeRunning = shade.animate({ opacity: [shadeFrom, shade.style.opacity] }, options);
       // The page behind is frozen only once the slide is over: doing it at the
       // start makes the browser lay out the page mid-slide, which stutters
-      const done = () => { running = null; freeze(isOpen); if (!isOpen) el.style.visibility = "hidden"; };
-      if (calm.matches) {               // reduced motion: fade instead of slide
-        if (isOpen) paint(0);
-        running = animate(isOpen ? 0 : 1, isOpen ? 1 : 0, {
-          duration: 0.15,
-          onUpdate: (v) => { el.style.opacity = v; shade.style.opacity = v; },
-          onComplete: () => { if (!isOpen) { paint(target); el.style.opacity = ""; } done(); },
-        });
-        return;
-      }
-      running = animate(x, target, { ...SPRING, velocity, onUpdate: paint, onComplete: done });
+      running.onfinish = () => {
+        running = shadeRunning = null;
+        document.documentElement.classList.remove("drawer-moving");
+        freeze(isOpen);
+        if (!isOpen) el.style.visibility = "hidden";
+      };
     };
 
     // Desktop: remove everything set here. Small screens: jump to the right place.
@@ -166,7 +192,7 @@ export function useDrawer({ open, onClose, panel, backdrop }) {
 
   // The menu button, ✕, a tap outside or picking a page: slide from wherever it is
   const first = useRef(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
     api.current?.settle();
   }, [open]);

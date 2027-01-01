@@ -924,7 +924,7 @@ div.shot-img { height: 240px; background: var(--mid); }
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 20;
-    width: min(320px, 85vw);
+    width: min(340px, 85vw);
     transform: translateX(-100%);        /* moved by src/lib/useDrawer.js */
     will-change: transform;              /* its own layer, so sliding doesn't redraw the page */
     box-shadow: -60px 0 0 var(--bg);     /* covers the gap when pulled past the edge */
@@ -1015,7 +1015,7 @@ div.shot-img { height: 240px; background: var(--mid); }
 .logo-name { font-size: 15px; font-weight: 500; letter-spacing: -0.2px; }
 .nav { margin: 20px 0 24px; }
 .nav-item {
-  padding: 7px 10px;
+  padding: 8px 10px;
   color: var(--foreground-tertiary);
   font-family: var(--font);
   font-size: 14px;
@@ -1027,7 +1027,8 @@ div.shot-img { height: 240px; background: var(--mid); }
 .nav-all { margin-bottom: 4px; }
 .nav-group > .nav-item { font-size: 14px; line-height: 20px; letter-spacing: 0; }
 .nav-group { margin-top: 2px; }
-.nav-sub { padding-left: 28px; font-size: 13.5px; }
+.nav-sub { padding-left: 28px; font-weight: 400; }      /* lighter than its group... */
+.nav-sub.is-active { font-weight: 500; }                /* ...until it's the page you're on */
 .nav-group-items > div::before { left: 17px; background: var(--line); }
 .nav-sub.is-active::before { left: 17px; background: var(--brand-base); }
 .nav-chevron { width: 16px; height: 16px; color: var(--text-2); }
@@ -1135,9 +1136,32 @@ div.shot-img { height: 240px; background: var(--mid); }
   .submit-btn { width: 36px; height: 36px; border: 1px solid var(--border); background: var(--panel); }
   .menu-btn .icon, .submit-btn .icon { width: 18px; height: 18px; }
   .sidebar { padding: 16px 12px; background: var(--bg); border-right: 1px solid var(--border); }
+
+  /* Touch sizes: rows at least 44px high, 16px text, 4px between groups */
+  .sidebar-top { min-height: 48px; padding-left: 12px; }
+  .logo svg { width: 32px; height: 32px; }
+  .logo-name { font-size: 18px; letter-spacing: -0.3px; }
+  .sidebar-close { width: 48px; height: 48px; }
+  .sidebar-close .icon { width: 22px; height: 22px; }
+  .nav { margin: 12px 0 24px; }
+  .nav-item, .nav-group > .nav-item { min-height: 48px; padding: 12px; font-size: 16px; line-height: 24px; }
+  .nav-group { margin-top: 4px; }
+  .nav-sub, .nav-group .nav-sub { min-height: 44px; padding: 10px 12px 10px 32px; font-size: 16px; }
+  .nav-group-items > div::before, .nav-sub.is-active::before { left: 19px; }
+  .nav-chevron { width: 20px; height: 20px; }
+  .nav-locked .nav-lock { width: 16px; height: 16px; }
+  /* While it slides, skip the top bar's blur: redrawing it every frame is slow */
+  html.drawer-moving .topbar::before { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 @media (max-width: 767px) {
+  /* Phones: the sidebar is a full page, clear of the notch and home bar */
+  .sidebar {
+    width: 100%;
+    height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    border-right: 0;
+  }
   /* Phones: the panel fills the screen edge to edge */
   .main { margin: 0; min-height: 100vh; border: 0; border-radius: 0; padding-top: 0; }
   .topbar { top: 0; border-radius: 0; padding: 12px var(--gutter); }
@@ -1338,6 +1362,34 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 767px) { .card { contain-intrinsic-size: auto 222px; } }
 .card-frame { overflow: hidden; transition: transform 260ms var(--ease-out); }
 .card-thumb { transform-origin: 50% 0; transition: transform 500ms var(--ease-out); }
+/* No picture: the site's icon and address on a quiet background */
+.card-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.card-blank .card-favicon { width: 36px; height: 36px; border-radius: 9px; }
+.card-blank span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-frame { position: relative; }
+/* A card getting a new screenshot: a light sweeps over the old picture
+   (App.jsx switches this on by giving it content) */
+.card-frame::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgb(0 0 0 / 0.55) 35%, rgb(255 255 255 / 0.22) 50%, rgb(0 0 0 / 0.55) 65%) 0 0 / 250% 100%;
+  animation: retake 1.4s linear infinite;
+}
+@keyframes retake { from { background-position: 125% 0; } to { background-position: -42% 0; } }
+@media (prefers-reduced-motion: reduce) { .card-frame::after { animation: none; background: rgb(0 0 0 / 0.55); } }
+.card-thumb.is-behind { position: absolute; inset: 0; opacity: 0; }
 /* Pointing at a card zooms its picture inside the frame. 1 = no zoom */
 @media (hover: hover) { .card:hover .card-thumb { transform: scale(var(--thumb-zoom)); } }
 .icon-btn, .view-all, .link-arrow, .shot { transition: transform 260ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
@@ -1391,6 +1443,7 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
   user-select: none;
 }
 .menu-item .icon { width: 16px; height: 16px; color: var(--text-2); }
+.menu-item[data-disabled] { opacity: 0.5; pointer-events: none; }
 .menu-item[data-highlighted] { background: var(--mid); }
 .menu-item.is-danger, .menu-item.is-danger .icon { color: var(--danger); }
 .menu-item.is-danger[data-highlighted] { background: color-mix(in srgb, var(--danger) 12%, transparent); }

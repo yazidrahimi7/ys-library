@@ -6,7 +6,10 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import config, { allCategories, isGallery, isLocked } from "./config.js";
 import { cardsFor, displayTitle, hasTag, isFeatured, loadCards, matches, savedPassword, sortCards } from "./lib/cards.js";
 import { deleteFromArchive } from "./lib/archive.js";
-import { PasswordError, rememberRemoved, removeCard, restoreCard, withoutRemoved } from "./lib/removeCard.js";
+import {
+  PasswordError, rememberPicture, rememberRemoved, removeCard, restoreCard, restoreScreenshot,
+  retakeScreenshot, withNewPictures, withoutRemoved,
+} from "./lib/removeCard.js";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import { CardGrid, EmptyState, LinkList, Masonry, SectionHead, Skeleton } from "./components/Cards.jsx";
@@ -50,7 +53,8 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
-  const [removing, setRemoving] = useState(null);   // card waiting for the password
+  const [asking, setAsking] = useState(null);       // { item, action } waiting for the password
+  const [retaking, setRetaking] = useState(() => new Set());   // ids getting a new screenshot
   const contentRef = useRef(null);
   const [viewer, setViewer] = useState(null);   // { items, index } in the image viewer
 
@@ -69,7 +73,7 @@ export default function App() {
     const timer = setTimeout(() => setShowSkeleton(true), SKELETON_DELAY);
     loadCards().then((list) => {
       clearTimeout(timer);
-      setCards(withoutRemoved(list));
+      setCards(withNewPictures(withoutRemoved(list)));
       setLoaded(true);
     });
     return () => clearTimeout(timer);
@@ -155,22 +159,74 @@ export default function App() {
   };
   const onRemove = useCallback(async (item) => {
     const password = savedPassword();
-    if (!password) return setRemoving(item);
+    if (!password) return setAsking({ item, action: "delete" });
     hideCard(item);
     try {
       await removeCard(item.id, password);
       sayRemoved(item);
     } catch (err) {
       showCard(item);
-      if (err instanceof PasswordError) setRemoving(item);
+      if (err instanceof PasswordError) setAsking({ item, action: "delete" });
       else toast(`Couldn't delete: ${err.message}`, { error: true });
     }
   }, [toast]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const removeWithPassword = async (password) => {
-    await removeCard(removing.id, password);
-    hideCard(removing);
-    setRemoving(null);
-    sayRemoved(removing);
+
+  // Retake screenshot, from the same menu. It takes 10-30 seconds: the card
+  // shimmers meanwhile, and keeps its old picture if the new one fails.
+  const setPicture = (item, thumbnail) => {
+    rememberPicture(item.id, thumbnail);
+    setCards((list) => list.map((c) => (c.id === item.id ? { ...c, thumbnail } : c)));
+  };
+  const retake = async (item, password) => {
+    const busy = (on) => setRetaking((ids) => { const next = new Set(ids); on ? next.add(item.id) : next.delete(item.id); return next; });
+    const name = displayTitle(item.title);
+    busy(true);
+    toast(`Taking a new screenshot of “${name}”…`, { icon: "camera" });
+    try {
+      const { thumbnail, previous } = await retakeScreenshot(item.id, password);
+      await new Promise((done) => {                // load it first, so it swaps in at once
+        const img = new Image();
+        img.onload = img.onerror = done;
+        img.src = thumbnail;
+      });
+      setPicture(item, thumbnail);
+      toast(`New screenshot of “${name}”`, { action: { label: "Undo", onClick: () => undoRetake(item, previous) } });
+    } catch (err) {
+      if (err instanceof PasswordError) throw err;
+      toast(`No new screenshot. ${err.message}`, { error: true });
+    } finally {
+      busy(false);
+    }
+  };
+  const undoRetake = async (item, previous) => {
+    try {
+      await restoreScreenshot(item.id, previous);
+      setPicture(item, previous);
+      toast("The old picture is back");
+    } catch (err) {
+      toast(`Couldn't undo: ${err.message}`, { error: true });
+    }
+  };
+  const onRetake = (item) => {
+    const password = savedPassword();
+    if (!password) return setAsking({ item, action: "retake" });
+    retake(item, password).catch(() => setAsking({ item, action: "retake" }));   // wrong password
+  };
+
+  const withPassword = async (password) => {
+    const { item, action } = asking;
+    if (action === "delete") {
+      await removeCard(item.id, password);
+      hideCard(item);
+      setAsking(null);
+      sayRemoved(item);
+    } else {
+      // Close once the password is accepted or the work is under way; a wrong one answers in ~2 s
+      const work = retake(item, password);
+      await Promise.race([work, new Promise((r) => setTimeout(r, 4000))]);
+      setAsking(null);
+      work.catch(() => setAsking({ item, action }));
+    }
   };
 
   // The page title in the browser tab
@@ -294,7 +350,9 @@ export default function App() {
           page={query ? "Search" : active?.name || "All"}
         />
         <div id="content" ref={contentRef}>{content}</div>
-        {loaded && <Suspense fallback={null}><CardMenu area={contentRef} cards={cards} onRemove={onRemove} /></Suspense>}
+        {/* Cards getting a new screenshot shimmer */}
+        {retaking.size > 0 && <style>{[...retaking].map((id) => `.card[data-card="${id}"] .card-frame::after`).join(",") + "{content:\"\"}"}</style>}
+        {loaded && <Suspense fallback={null}><CardMenu area={contentRef} cards={cards} retaking={retaking} onRetake={onRetake} onRemove={onRemove} /></Suspense>}
       </main>
 
       <FormDialog
@@ -312,7 +370,7 @@ export default function App() {
         onClose={() => setPinOpen(false)}
         onUnlock={(pin, list) => { setArchive({ pin, cards: list }); setPinOpen(false); }}
       />
-      <PasswordDialog item={removing} onConfirm={removeWithPassword} onClose={() => setRemoving(null)} />
+      <PasswordDialog request={asking} onConfirm={withPassword} onClose={() => setAsking(null)} />
       <Lightbox viewer={viewer} onChange={setViewer} onClose={() => setViewer(null)} />
     </div>
   );

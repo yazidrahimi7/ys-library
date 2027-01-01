@@ -1,18 +1,23 @@
 /*
-  Removing a card (see api/card.js). It asks for the same password as
+  Changing a card from the right-click menu: remove it (see api/card.js) or
+  take a new screenshot (see api/retake.js). It asks for the same password as
   uploads, which this browser remembers after it works once.
 */
 import { savedPassword, savePassword, submitErrorFor } from "./cards.js";
 
 export class PasswordError extends Error {}
 
-export const removeCard = (id, password) => send("DELETE", id, password);
-export const restoreCard = (id) => send("POST", id);
+export const removeCard = (id, password) => send("card", "DELETE", id, password);
+export const restoreCard = (id) => send("card", "POST", id);
+// Answers { thumbnail, previous }: the new picture's link and the old one
+export const retakeScreenshot = (id, password) => send("retake", "POST", id, password);
+export const restoreScreenshot = (id, thumbnail) => send("retake", "PUT", id, undefined, { thumbnail });
 
-async function send(method, id, password = savedPassword()) {
-  const res = await fetch(`/api/card?id=${encodeURIComponent(id)}`, {
+async function send(api, method, id, password = savedPassword(), body) {
+  const res = await fetch(`/api/${api}?id=${encodeURIComponent(id)}`, {
     method,
-    headers: { "X-Upload-Password": password },
+    headers: { "X-Upload-Password": password, ...(body && { "Content-Type": "application/json" }) },
+    body: body && JSON.stringify(body),
   });
   const reply = await res.json().catch(() => ({}));
   if (res.status === 401) {
@@ -21,18 +26,28 @@ async function send(method, id, password = savedPassword()) {
   }
   if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
   savePassword(password);
+  return reply;
 }
 
 /* The live card list is cached for about a minute, so a card you just removed
    could come back if you reload. Remember it here for a few minutes. */
 const KEY = "removedCards";
+const PICTURES_KEY = "retakenPictures";   // the same for new pictures: id → { at, thumbnail }
 const REMEMBER_MS = 10 * 60 * 1000;
 
-function read() {
+function read(key = KEY) {
   try {
-    const all = JSON.parse(localStorage.getItem(KEY)) || {};
-    return Object.fromEntries(Object.entries(all).filter(([, at]) => Date.now() - at < REMEMBER_MS));
+    const all = JSON.parse(localStorage.getItem(key)) || {};
+    return Object.fromEntries(Object.entries(all).filter(([, v]) => Date.now() - (v.at ?? v) < REMEMBER_MS));
   } catch { return {}; }
+}
+export function rememberPicture(id, thumbnail) {
+  const all = { ...read(PICTURES_KEY), [id]: { at: Date.now(), thumbnail } };
+  try { localStorage.setItem(PICTURES_KEY, JSON.stringify(all)); } catch {}
+}
+export function withNewPictures(cards) {
+  const fresh = read(PICTURES_KEY);
+  return cards.map((c) => (fresh[c.id] ? { ...c, thumbnail: fresh[c.id].thumbnail } : c));
 }
 export function rememberRemoved(id, removed) {
   const all = read();

@@ -6,6 +6,9 @@
     "api/thumb.js": {
       "maxDuration": 60
     },
+    "api/retake.js": {
+      "maxDuration": 60
+    },
     "api/recapture.js": {
       "maxDuration": 60
     }

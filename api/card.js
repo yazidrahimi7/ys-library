@@ -12,11 +12,8 @@
   Environment Variable in Vercel) in the "X-Upload-Password" header.
 */
 
-import { timingSafeEqual } from "node:crypto";
 import { DELETE_TAG, fetchRow, setRemoved } from "../lib/notion.js";
-
-// A wrong password waits this long before answering, to slow down guessing
-const WRONG_PASSWORD_DELAY_MS = 1500;
+import { passwordOk } from "../lib/password.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -25,12 +22,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Use DELETE or POST" });
   }
 
-  const password = process.env.UPLOAD_PASSWORD;
-  if (!password) return res.status(500).json({ error: "Deleting isn't set up (UPLOAD_PASSWORD missing)" });
-  if (!sameText(String(req.headers["x-upload-password"] || ""), password)) {
-    await new Promise((r) => setTimeout(r, WRONG_PASSWORD_DELAY_MS));
-    return res.status(401).json({ error: "Wrong password" });
-  }
+  if (!(await passwordOk(req, res))) return;
 
   const id = String(req.query.id || "");
   if (!/^[0-9a-f-]{32,36}$/i.test(id)) return res.status(400).json({ error: "Unknown card" });
@@ -53,10 +45,4 @@ export default async function handler(req, res) {
     console.error(err);
     res.status(502).json({ error: "Could not change this card in Notion. Please try again." });
   }
-}
-
-// Compare secrets without leaking how many characters matched
-function sameText(a, b) {
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
 }
