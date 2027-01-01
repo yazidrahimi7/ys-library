@@ -2,14 +2,16 @@
   FORM — three modes, picked by the page you're on:
     "website" → api/submit.js adds an unpublished row in Notion
     "upload"  → api/upload.js adds an image to the gallery (needs your password)
-    "archive" → api/archive.js adds a row to _archive (title and/or link)
+    "archive" → api/archive.js adds a row to the open _archive tab: title and/or
+                link; an image in tabs with `images` (Le Mage); name and
+                description in tabs with `notes` (Le Dot)
 */
 import { useEffect, useRef, useState } from "react";
 import { allCategories, isGallery, isLocked } from "../config.js";
 import {
   domainOf, normalizeUrl, savePassword, savedPassword, shrinkImage, submitErrorFor, tagsFrom, timeFromNow, prepareCard,
 } from "../lib/cards.js";
-import { addToArchive, PinError } from "../lib/archive.js";
+import { addImageToArchive, addToArchive, IMAGE_TYPES, MAX_IMAGE_MB, PinError } from "../lib/archive.js";
 import { useDialog } from "../lib/useDialog.js";
 import { useToast } from "./Toast.jsx";
 import Icon from "./Icon.jsx";
@@ -18,10 +20,10 @@ import { FormField } from "@/components/arc/form-field/form-field";
 const TEXT = {
   website: { title: "Submit a website", send: "Submit", busy: "Sending…", done: "Thanks! Your suggestion was sent for review." },
   upload: { title: "Upload a screenshot", send: "Upload", busy: "Uploading…", done: "Uploaded to the gallery" },
-  archive: { title: "Add to _archive", send: "Save", busy: "Saving…", done: "Saved to _archive" },
+  archive: { send: "Save", busy: "Saving…" },   // its title and message name the open tab
 };
 
-export default function FormDialog({ open, mode, activeCategory, archivePin, onClose, onUploaded, onArchived, onPinChanged }) {
+export default function FormDialog({ open, mode, activeCategory, archivePin, archiveTab, onClose, onUploaded, onArchived, onPinChanged, onPicking }) {
   const ref = useRef(null);
   const form = useRef(null);
   const titleRef = useRef(null);
@@ -81,6 +83,11 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
   }, [link, open, mode]);
   const duplicate = mode === "website" && (check?.status === "published" || check?.status === "pending");
 
+  const images = mode === "archive" && archiveTab.images;
+  const t = mode === "archive"
+    ? { ...TEXT.archive, title: `Add to ${archiveTab.name}`, done: `Saved to ${archiveTab.name}` }
+    : TEXT[mode];
+
   const onSubmit = async (e) => {
     e.preventDefault();
     if (duplicate) return;   // the message is already under the link
@@ -91,9 +98,14 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
       if (mode === "archive") {
         const title = (data.archiveTitle || "").trim();
         const url = normalizeUrl(data.archiveUrl);
-        if (!title && !url) throw new Error("Add a title or a link.");
+        const description = (data.archiveDescription || "").trim();
+        if (archiveTab.notes && !title) throw new Error("Add a name.");
+        if (!images && !title && !url) throw new Error("Add a title or a link.");
+        const tab = archiveTab === activeCategory.tabs[0] ? "" : archiveTab.name;
         try {
-          onArchived(await addToArchive(archivePin, { title, url }));
+          onArchived(await (images
+            ? addImageToArchive(archivePin, picked?.file, { title, tab })
+            : addToArchive(archivePin, { title, url, description, tab })));
         } catch (err) {
           if (err instanceof PinError) onPinChanged();
           throw err;
@@ -104,7 +116,7 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
         await submitWebsite({ ...data, types: new FormData(form.current).getAll("types") });
       }
       onClose();
-      toast(TEXT[mode].done);
+      toast(t.done);
     } catch (err) {
       setMessage({ text: err.message || "Something went wrong. Please try again.", error: true });
     } finally {
@@ -112,7 +124,6 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
     }
   };
 
-  const t = TEXT[mode];
   return (
     <dialog className="dialog" ref={ref} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       <form ref={form} data-grow noValidate onSubmit={onSubmit}>
@@ -123,19 +134,21 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
           </div>
           {mode === "website" && <p className="dialog-note">Submissions are reviewed before they appear on the site.</p>}
           {mode === "upload" && <p className="dialog-note">Images are shrunk before uploading and appear in the gallery right away.</p>}
+          {images && <p className="dialog-note">The image is saved exactly as it is, up to {MAX_IMAGE_MB} MB.</p>}
         </div>
 
         <div className="dialog-body">
-          {mode === "upload" && (
-            <>
+          {(mode === "upload" || images) && (
               <FormField label="Image" required>
                 {(control) => (
                   <label className="image-pick" htmlFor={control.id}>
                     <input
                       {...control}
                       type="file"
-                      accept="image/*"
+                      accept={images ? IMAGE_TYPES : "image/*"}
+                      onClick={() => onPicking(true)}
                       onChange={(e) => {
+                        onPicking(false);
                         const file = e.target.files[0];
                         setPicked(file ? { file, url: URL.createObjectURL(file) } : null);
                       }}
@@ -143,11 +156,14 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
                     {picked ? (
                       <img src={picked.url} alt="" />
                     ) : (
-                      <span className="image-pick-hint"><Icon name="image" /> Tap to choose a screenshot</span>
+                      <span className="image-pick-hint"><Icon name="image" /> Tap to choose {images ? "an image" : "a screenshot"}</span>
                     )}
                   </label>
                 )}
               </FormField>
+          )}
+          {mode === "upload" && (
+            <>
               <FormField label="Tags" optional hint="Separate tags with commas">
                 <input
                   type="text"
@@ -168,14 +184,26 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
           )}
 
           {/* Both optional, with no markers or hints (as asked) */}
-          {mode === "archive" && (
+          {mode === "archive" && archiveTab.notes && (
+            <>
+              <FormField label="Name">
+                <input name="archiveTitle" type="text" maxLength={200} autoComplete="off" />
+              </FormField>
+              <FormField label="Description">
+                <textarea name="archiveDescription" rows={4} maxLength={2000} />
+              </FormField>
+            </>
+          )}
+          {mode === "archive" && !archiveTab.notes && (
             <>
               <FormField label="Title">
                 <input name="archiveTitle" type="text" maxLength={200} autoComplete="off" />
               </FormField>
-              <FormField label="URL">
-                <input name="archiveUrl" type="url" inputMode="url" maxLength={1000} autoComplete="off" />
-              </FormField>
+              {!images && (
+                <FormField label="URL">
+                  <input name="archiveUrl" type="url" inputMode="url" maxLength={1000} autoComplete="off" />
+                </FormField>
+              )}
             </>
           )}
 

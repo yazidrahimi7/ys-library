@@ -45,10 +45,10 @@ export default function Lightbox({ viewer, onChange, onClose }) {
         {item && <img src={item.thumbnail} alt={displayTitle(item.title)} />}
         <figcaption>
           {/* Gallery images show only their tags (their title is just an automatic
-              "Screenshot <date>"); anything else shows its title and description */}
+              "Screenshot <date>", or "Image <date>" in _archive); anything else shows its title and description */}
           {item?.tags?.length ? (
             <div className="tag-list">{item.tags.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
-          ) : item?.url ? (
+          ) : item?.url || (item?.types.includes("_archive") && !/^Image \d{4}-/.test(item.title)) ? (
             [displayTitle(item.title), item.description].filter(Boolean).join(" — ")
           ) : null}
         </figcaption>

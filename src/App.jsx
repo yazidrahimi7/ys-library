@@ -5,14 +5,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import config, { allCategories, isGallery, isLocked } from "./config.js";
 import { cardsFor, displayTitle, hasTag, isFeatured, loadCards, matches, savedPassword, sortCards } from "./lib/cards.js";
-import { deleteFromArchive } from "./lib/archive.js";
+import { deleteFromArchive, rowsInTab } from "./lib/archive.js";
 import {
   PasswordError, rememberPicture, rememberRemoved, removeCard, restoreCard, restoreScreenshot,
   newPicture, withNewPictures, withoutRemoved,
 } from "./lib/removeCard.js";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
-import { CardGrid, EmptyState, LinkList, Masonry, SectionHead, Skeleton } from "./components/Cards.jsx";
+import { CardGrid, EmptyState, LinkList, ListSearch, Masonry, SectionHead, Skeleton, TabChips } from "./components/Cards.jsx";
 import FormDialog from "./components/FormDialog.jsx";
 import PinDialog from "./components/PinDialog.jsx";
 import PasswordDialog from "./components/PasswordDialog.jsx";
@@ -27,6 +27,8 @@ const CardMenu = lazy(() => import("./components/CardMenu.jsx"));
 const PREVIEW_COUNT = 8;
 // Show the loading skeleton only if cards take longer than this (ms)
 const SKELETON_DELAY = 250;
+// How long _archive stays open while you choose a photo (ms)
+const PICKING_TIME = 3 * 60 * 1000;
 
 const idFromHash = () => {
   const id = location.hash.slice(1);
@@ -49,12 +51,15 @@ export default function App() {
   // The locked folder (_archive): its PIN once entered, and its rows.
   // Kept in memory only, so it locks again on reload or when you leave.
   const [archive, setArchive] = useState({ pin: "", cards: [] });
+  const [tabId, setTabId] = useState("");           // the open _archive tab ("" = the first)
+  const [tabQuery, setTabQuery] = useState("");     // its own search box
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [asking, setAsking] = useState(null);       // { item, action } waiting for the password
   const [retaking, setRetaking] = useState(() => new Set());   // ids getting a new screenshot
   const contentRef = useRef(null);
+  const picking = useRef(false);                // choosing a photo right now
   const [viewer, setViewer] = useState(null);   // { items, index } in the image viewer
 
   useScreenshotReminder(cards, toast);
@@ -63,9 +68,10 @@ export default function App() {
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
   const locked = isLocked(active) && !archive.pin;
+  const tab = active?.tabs?.find((t) => t.id === tabId) || active?.tabs?.[0];
   const mode = isGallery(active) ? "upload" : isLocked(active) ? "archive" : "website";
   const ctaLabel = { upload: "Upload", archive: "Add", website: "Submit" }[mode];
-  const ctaAria = { upload: "Upload a screenshot", archive: "Add to _archive", website: "Submit a website" }[mode];
+  const ctaAria = { upload: "Upload a screenshot", archive: `Add to ${tab?.name}`, website: "Submit a website" }[mode];
 
   // Load the cards; show grey placeholders if that takes a moment
   useEffect(() => {
@@ -80,6 +86,9 @@ export default function App() {
 
   const lock = useCallback(() => {
     setArchive({ pin: "", cards: [] });
+    setTabId("");
+    setTabQuery("");
+    setViewer((v) => (v?.items[0]?.types.includes("_archive") ? null : v));
     setFormOpen((open) => (open && mode === "archive" ? false : open));
   }, [mode]);
 
@@ -104,12 +113,25 @@ export default function App() {
 
   // Switching to another tab or app, or closing the page, locks _archive too
   useEffect(() => {
+    // Choosing a photo can count as leaving on phones: then wait a while first
+    let timer = 0, leftAt = 0;
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") lock();
-      else if (isLocked(allCategories.find((c) => c.id === idFromHash()))) setPinOpen(true);
+      clearTimeout(timer);
+      if (document.visibilityState === "hidden") {
+        if (!picking.current) return lock();
+        leftAt = Date.now();
+        timer = setTimeout(lock, PICKING_TIME);
+        return;
+      }
+      if (picking.current) {
+        picking.current = false;
+        if (Date.now() - leftAt < PICKING_TIME) return;
+        lock();   // the timer may not have run in the background
+      }
+      if (isLocked(allCategories.find((c) => c.id === idFromHash()))) setPinOpen(true);
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", onVisibility); };
   }, [lock]);
 
   const goTo = (id) => {
@@ -286,14 +308,23 @@ export default function App() {
 
     // The locked folder: a list once unlocked, otherwise a "locked" note
     if (isLocked(active)) {
-      const list = sortCards(archive.cards);
+      const rows = sortCards(rowsInTab(archive.cards, active.tabs, tab));
+      const list = rows.filter((c) => matches({ ...c, types: [] }, tabQuery));   // not the tab's own name
       return (
         <section className="section">
           <SectionHead title={active.name} />
+          {archive.pin && (
+            <div className="list-tools">
+              <TabChips tabs={active.tabs} active={tab} onChange={(t) => { setTabId(t.id); setTabQuery(""); }} />
+              {tab.notes && <ListSearch label={`Search ${tab.name}`} value={tabQuery} onChange={setTabQuery} />}
+            </div>
+          )}
           {archive.pin ? (
             list.length
-              ? <LinkList items={list} onDelete={removeFromArchive} />
-              : <EmptyState title={`Nothing in ${active.name} yet`} text="Things you add will show up here." action={emptyAction("Add")} />
+              ? tab.images ? <Masonry items={list} onOpenImage={openImage} /> : <LinkList key={tab.id} items={list} onDelete={removeFromArchive} />
+              : rows.length
+                ? <EmptyState title="No results" text="Nothing matches your search. Try another word." />
+                : <EmptyState title={`Nothing in ${tab.name} yet`} text="Things you add will show up here." action={emptyAction("Add")} />
           ) : (
             <EmptyState title="This folder is locked" text="Enter your PIN to open it." icon="lock" action={{ label: "Enter PIN", icon: "lock", onClick: () => setPinOpen(true) }} />
           )}
@@ -320,7 +351,7 @@ export default function App() {
         )}
       </section>
     );
-  }, [loaded, showSkeleton, query, cards, activeId, active, archive]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, showSkeleton, query, cards, activeId, active, archive, tab, tabQuery]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app">
@@ -350,7 +381,7 @@ export default function App() {
         <div id="content" ref={contentRef}>{content}</div>
         {/* Cards getting a new screenshot shimmer */}
         {retaking.size > 0 && <style>{[...retaking].map((id) => `.card[data-card="${id}"] .card-frame::after`).join(",") + "{content:\"\"}"}</style>}
-        {loaded && <Suspense fallback={null}><CardMenu area={contentRef} cards={cards} retaking={retaking} onRetake={onRetake} onRemove={onRemove} /></Suspense>}
+        {loaded && <Suspense fallback={null}><CardMenu area={contentRef} cards={tab?.images ? archive.cards : cards} retaking={retaking} onRetake={onRetake} onRemove={tab ? removeFromArchive : onRemove} /></Suspense>}
       </main>
 
       <FormDialog
@@ -358,9 +389,11 @@ export default function App() {
         mode={mode}
         activeCategory={active}
         archivePin={archive.pin}
-        onClose={() => setFormOpen(false)}
+        archiveTab={tab}
+        onClose={() => { picking.current = false; setFormOpen(false); }}
+        onPicking={(on) => { picking.current = on; }}
         onUploaded={(card) => setCards((list) => [...list, card])}
-        onArchived={(card) => setArchive((a) => ({ ...a, cards: [...a.cards, card] }))}
+        onArchived={(card) => { setArchive((a) => ({ ...a, cards: [...a.cards, card] })); setTabQuery(""); }}
         onPinChanged={() => setArchive({ pin: "", cards: [] })}
       />
       <PinDialog

@@ -176,6 +176,7 @@ export function LinkList({ items, onDelete }) {
 }
 
 function LinkRow({ item, bare = false }) {
+  const showNote = bare && !item.url;   // archive rows without a link: their description
   // Archive rows may have no link: then the row is plain text.
   // Inside a swipe row ("bare") the swipe row draws the padding and lines,
   // and the link can't be dragged (so a mouse drag swipes instead).
@@ -187,11 +188,43 @@ function LinkRow({ item, bare = false }) {
       <span className="link-text">
         <span className="link-title">{displayTitle(item.title) || domainOf(item.url)}</span>
         {item.url && <span className="link-domain">{domainOf(item.url)}</span>}
+        {showNote && item.description && <span className="link-note">{item.description}</span>}
       </span>
       {item.url && (
         <span className="link-arrow" aria-hidden="true"><Icon name="arrow-up-right" /></span>
       )}
     </Tag>
+  );
+}
+
+// Chips that switch between the tabs of a locked folder
+export function TabChips({ tabs, active, onChange }) {
+  return (
+    <div className="chips" role="group" aria-label="Filter">
+      {tabs.map((tab) => (
+        <button key={tab.id} type="button" className="chip" aria-pressed={tab === active} onClick={() => onChange(tab)}>
+          {tab.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// A search box for one list
+export function ListSearch({ label, value, onChange }) {
+  return (
+    <label className="search list-search">
+      <Icon name="search" />
+      <input
+        type="search"
+        autoComplete="off"
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") onChange(""); }}
+      />
+    </label>
   );
 }
 

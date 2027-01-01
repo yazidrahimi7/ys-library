@@ -1504,3 +1504,35 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 @media (prefers-contrast: more) {
   :root, :root[data-theme="dark"] { --text-2: var(--foreground-secondary); --border: var(--border-tertiary); --line: var(--background-tertiary); }
 }
+
+/* ---------- _archive: filter chips and Le Dot's search box ---------- */
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 260ms var(--ease-out);
+}
+@media (hover: hover) { .chip:hover { background: var(--hover); color: var(--text); } }
+.chip[aria-pressed="true"] { border-color: var(--brand-base); background: var(--brand-10); color: var(--text); }
+.chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chip:active { transform: scale(0.97); transition-duration: 100ms; }
+.list-search { flex: 0 1 260px; }
+/* Le Dot rows: the whole description, with its line breaks */
+.link-note { color: var(--text-2); font-size: 14px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 1199px) {
+  .chip { height: 44px; padding: 0 16px; }
+  .list-search { height: 44px; }
+  .list-search input { font-size: 16px; }   /* smaller makes iPhones zoom in */
+}
+@media (max-width: 767px) { .list-search { flex: 1 1 100%; } }
+@media (prefers-reduced-motion: reduce) { .chip:active { transform: none; } }

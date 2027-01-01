@@ -176,8 +176,14 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   a folder on your computer. Then enter the **6-digit PIN** on the keypad (or type it).
   It stays open until the page is reloaded.
 - **Inside:** a simple list — site icon, title and domain, ↗. Rows without a link show just the title.
-- **Adding:** the **Add** button opens a form with just **Title** and **URL**, both optional
-  (but not both empty). Rows are added to Notion published, tagged `_archive`.
+- **Tabs:** the chips at the top are **Social media** (opens first), **Le Mage** and **Le Dot**.
+  Le Mage is a gallery of images, saved exactly as they are (up to 4.4 MB). They're kept in Notion
+  as the row's page cover, not in the public assets repo. Right-click or hold one to delete it.
+  Le Dot rows are a name and a description, and it has its own search box. Change the tabs in
+  `tabs` in `src/config.js` and `ARCHIVE_TABS` in `lib/notion.js`.
+- **Adding:** the **Add** button adds to the open tab. Its form has just **Title** and **URL**,
+  both optional (but not both empty); in Le Mage it has **Image** and **Title**, in Le Dot **Name** and **Description**. Rows are added
+  to Notion published, tagged `_archive` (plus `Le Mage` or `Le Dot`).
   If the title is empty, the domain is shown instead.
 - **Private:** rows tagged `_archive` are never sent by `/api/cards`, never saved in
   `data/cms.json`, never screenshotted, and don't show in search. Only `/api/archive` sends
@@ -187,7 +193,8 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   **Delete** button; swiping past half the row deletes it straight away. On desktop, press and
   hold a row to show Delete. Deleting unticks `Published` in Notion (the row isn't erased —
   tick it again to bring it back), and a toast confirms it.
-- You can also add rows straight in Notion: `type` = `_archive`, `Published` ticked.
+- You can also add rows straight in Notion: `type` = `_archive`, `Published` ticked. For the other
+  tabs, add the tag `Le Mage` or `Le Dot` too.
 
 Setup: in Vercel add `ARCHIVE_PIN` = your 6-digit PIN (numbers only), then redeploy. Never put
 the PIN in the code — this repo is public.

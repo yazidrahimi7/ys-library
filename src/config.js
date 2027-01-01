@@ -11,6 +11,11 @@
   - `open: true` shows a group expanded when the page loads (one at a time).
   - `locked: true` makes a private folder: double-click to open, then enter
     the 6-digit PIN (see api/archive.js). Its cards show as a list.
+  - `tabs`: the filter chips inside a locked folder; the first is the default.
+    A tab's `name` is also its "type" tag in Notion (not for the first), and
+    must be in ARCHIVE_TABS in lib/notion.js. `images: true` makes it a gallery
+    of images, saved as they are and kept private in Notion. `notes: true` makes its form ask
+    for a name and description, and gives it a search box.
   - `layout: "gallery"` shows the category as an image gallery (masonry)
     instead of website cards, and its Submit button becomes an Upload
     button (see api/upload.js — only you can upload, with your password).
@@ -81,7 +86,16 @@ const config = {
       name: "Others",
       categories: [
         { id: "others", name: "Others" },
-        { id: "archive", name: "_archive", locked: true },
+        {
+          id: "archive",
+          name: "_archive",
+          locked: true,
+          tabs: [
+            { id: "social", name: "Social media" },
+            { id: "le-mage", name: "Le Mage", images: true },
+            { id: "le-dot", name: "Le Dot", notes: true },
+          ],
+        },
       ],
     },
   ],

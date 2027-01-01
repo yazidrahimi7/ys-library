@@ -10,10 +10,10 @@
 */
 
 import { checkLink, duplicateMessage } from "../lib/duplicates.js";
-import { createSubmission, fetchTypeNames } from "../lib/notion.js";
+import { ARCHIVE_TABS, createSubmission, fetchTypeNames } from "../lib/notion.js";
 
 // Tags visitors can't choose — only you set these in Notion (lowercase)
-const OWNER_ONLY_TYPES = ["featured", "screenshots", "more", "_archive", "delete"];
+const OWNER_ONLY_TYPES = ["featured", "screenshots", "more", "_archive", "delete", ...ARCHIVE_TABS.map((t) => t.toLowerCase())];
 
 // Length limits for each field (characters)
 const LIMITS = { url: 500, title: 100, description: 300, thumbnail: 500 };

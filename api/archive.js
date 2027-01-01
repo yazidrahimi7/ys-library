@@ -3,7 +3,11 @@
   /api/archive — the private "_archive" folder, behind a 6-digit PIN.
   ============================================================
   GET              → the archive's cards
-  POST             → add one: { title, url } (both optional, but not both empty)
+  POST             → add one: { title, url, tab } (title and url are optional, but
+                     not both empty), or for Le Dot { title, description, tab }.
+                     For Le Mage: the image file itself as the body
+                     (application/octet-stream), with its tab and title in the
+                     X-Tab and X-Title headers (URL-encoded)
   DELETE ?id=<id>  → remove one (unticks "Published" in Notion, so it's
                      hidden but not lost — tick it again to bring it back)
 
@@ -17,10 +21,13 @@
 */
 
 import { timingSafeEqual } from "node:crypto";
-import { fetchPublishedCards, createArchiveRow, fetchRow, setPublished } from "../lib/notion.js";
+import { ARCHIVE_TABS, createArchiveImage, fetchPublishedCards, createArchiveRow, fetchRow, setPublished } from "../lib/notion.js";
 
 // Length limits (characters)
-const LIMITS = { title: 200, url: 1000 };
+const LIMITS = { title: 200, url: 1000, description: 2000 };
+
+// Images are saved as they are, so they must fit in one request (Vercel: 4.5 MB)
+const MAX_IMAGE_BYTES = 4.4 * 1024 * 1024;
 
 // A wrong PIN waits this long before answering, to slow down guessing
 const WRONG_PIN_DELAY_MS = 1500;
@@ -62,19 +69,50 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    if (Buffer.isBuffer(req.body)) {
+      const tab = decode(req.headers["x-tab"]);
+      const title = decode(req.headers["x-title"]).trim() || `Image ${new Date().toISOString().slice(0, 10)}`;
+      const contentType = imageType(req.body);
+      if (!ARCHIVE_TABS.includes(tab)) return res.status(400).json({ error: "That tab doesn't exist." });
+      if (title.length > LIMITS.title) return res.status(400).json({ error: "That's too long." });
+      if (!contentType) return res.status(400).json({ error: "Please choose a JPG, PNG, WebP, GIF or AVIF image." });
+      if (req.body.length > MAX_IMAGE_BYTES) return res.status(400).json({ error: "That image is over 4.4 MB." });
+      const card = await createArchiveImage(notion, { title, tab, bytes: req.body, contentType });
+      return res.status(200).json({ ok: true, card });
+    }
+
     const body = typeof req.body === "object" && req.body ? req.body : {};
     const title = String(body.title || "").trim();
     const url = String(body.url || "").trim();
+    const description = String(body.description || "").trim();
+    const tab = String(body.tab || "");
+    if (tab && !ARCHIVE_TABS.includes(tab)) return res.status(400).json({ error: "That tab doesn't exist." });
+    if (!title && description) return res.status(400).json({ error: "Add a name." });
     if (!title && !url) return res.status(400).json({ error: "Add a title or a link." });
     if (url && !isWebLink(url)) return res.status(400).json({ error: "That link doesn't look right." });
-    if (title.length > LIMITS.title || url.length > LIMITS.url) return res.status(400).json({ error: "That's too long." });
+    if (title.length > LIMITS.title || url.length > LIMITS.url || description.length > LIMITS.description) return res.status(400).json({ error: "That's too long." });
 
-    const card = await createArchiveRow(notion, { title, url });
+    const card = await createArchiveRow(notion, { title, url, description, tab });
     res.status(200).json({ ok: true, card });
   } catch (err) {
     console.error(err);
     res.status(502).json({ error: "Something went wrong. Please try again." });
   }
+}
+
+// What kind of image a file really is, from its first bytes ("" = not one)
+function imageType(bytes) {
+  const text = (from, to) => bytes.subarray(from, to).toString("latin1");
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
+  if (text(1, 4) === "PNG") return "image/png";
+  if (text(0, 4) === "GIF8") return "image/gif";
+  if (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") return "image/webp";
+  if (/^ftypavi[fs]$/.test(text(4, 12))) return "image/avif";
+  return "";
+}
+
+function decode(header) {
+  try { return decodeURIComponent(String(header || "")); } catch { return ""; }
 }
 
 function isWebLink(value) {
