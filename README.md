@@ -30,7 +30,7 @@ If the live site can't be reached, it falls back to the saved copy in `public/da
 | `src/App.jsx` | Pages: All, a category, search, _archive (`PREVIEW_COUNT`, `SKELETON_DELAY`) | change what a page shows |
 | `src/components/` | Sidebar, search bar, cards, forms, PIN pad, image viewer, toast, swipe-to-delete | change one part of the page |
 | `src/lib/` | Loading/sorting/searching cards, `_archive` requests | change card rules |
-| `src/lib/haptics.js` | Small vibration on taps (phones) | strength (`PATTERNS`), which buttons (`TAPPABLE`) |
+| `src/lib/haptics.js` | Small vibration on taps (Android), a tick on iPhone | strength (`PATTERNS`), which buttons (`TAPPABLE`) |
 | `index.html` | The page shell: title, favicons, fonts | — |
 | `public/` | Fonts, icons, images and `data/cms.json`, served as they are | swap images |
 | `lib/notion.js` | Reads and adds rows in Notion (used by the files below) | change Notion column names (`PROPS` at the top) |

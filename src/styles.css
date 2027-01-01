@@ -732,7 +732,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   user-select: none;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
-.dialog .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.dialog .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }   /* the chip around it takes the tap */
 @media (hover: hover) { .pick:hover { background: var(--hover); color: var(--text); } }
 .pick:has(:checked) { border-color: var(--brand-base); background: var(--brand-10); color: var(--text); }
 .pick:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -1354,6 +1354,11 @@ div.shot-img { height: 240px; background: var(--mid); }
 
 /* ---------- Presses: answer on touch-down, not on release ---------- */
 a, button, label, .card { -webkit-tap-highlight-color: transparent; }
+
+/* iPhone: invisible label over every button, which makes it tick (src/lib/haptics.js) */
+.haptic { position: absolute; inset: 0; z-index: 1; margin: 0; border-radius: inherit; cursor: inherit; touch-action: manipulation; }
+.haptic > input { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; }
+:disabled > .haptic { pointer-events: none; }
 /* Cards off the screen aren't drawn until you scroll near them: about twice as
    smooth. The size is a card's height without its padding, so the page length
    stays right until then. */

@@ -195,7 +195,8 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, onC
                   <div className="picks" id={control.id} role="group" aria-label="Categories" aria-describedby={control["aria-describedby"]}>
                     {allCategories.filter((c) => !isGallery(c) && !isLocked(c)).map((c) => (
                       <label className="pick" key={c.id}>
-                        <input type="checkbox" name="types" value={c.name} />
+                        {/* "switch" makes iPhones tick when it's tapped */}
+                        <input type="checkbox" switch="" name="types" value={c.name} />
                         {c.name}
                       </label>
                     ))}
