@@ -17,7 +17,8 @@
 
 import { fetchRow } from "../lib/notion.js";
 import { readSkipped } from "../lib/skipped.js";
-import { makeThumbnail, settings, QuotaError } from "../lib/thumbnails.js";
+import { readTried, rememberTried } from "../lib/tried.js";
+import { makeThumbnail, NoPictureError, settings, QuotaError } from "../lib/thumbnails.js";
 
 export default async function handler(req, res) {
   const id = String(req.query.id || "");
@@ -49,15 +50,19 @@ export default async function handler(req, res) {
       return res.redirect(302, row.thumbnail);
     }
 
-    // Known not to work (the site is gone or blocks screenshots): answer at once
-    // instead of trying for seconds on every visit
-    const skipped = row.oldScreenshotUrl ? [] : await readSkipped(env.github).catch(() => []);
-    if (skipped.includes(id)) {
+    // No picture found lately: answer at once instead of trying on every visit.
+    // `skipped` ones can't be photographed: only look for a social preview image.
+    const [skipped, tried] = row.oldScreenshotUrl ? [[], null]
+      : await Promise.all([readSkipped(env.github).catch(() => []), readTried(env.github)]);
+    if (tried?.has(id)) {
       res.setHeader("Cache-Control", "public, s-maxage=600");
       return res.status(404).json({ error: "No picture for this website" });
     }
 
-    const { image } = await makeThumbnail(env, id, row);
+    const { image } = await makeThumbnail(env, id, row, { screenshot: !skipped.includes(id) }).catch(async (err) => {
+      if (err instanceof NoPictureError) await rememberTried(env.github, [id]).catch((e) => console.error(e));
+      throw err;
+    });
 
     // Short cache: the card will use the GitHub link from now on anyway
     res.setHeader("Content-Type", image.contentType);

@@ -13,7 +13,8 @@
          Notion, so they show on the site.
 
   Safe to stop and run again: it continues where it stopped.
-  Websites that can't be photographed (blocked, offline) and pictures you
+  Websites that block screenshots get their social preview image (the one
+  WhatsApp shows). Ones without any picture (offline...) and pictures you
   deleted are remembered in the assets repo (lib/skipped.js) and left out
   next time. To try those again:  npm run screenshots -- --retry
 
@@ -27,6 +28,7 @@ import { spawn } from "node:child_process";
 import { fetchPublishedCards, setThumbnail } from "../lib/notion.js";
 import { saveImageToGitHub } from "../lib/github.js";
 import { fileName } from "../lib/thumbnails.js";
+import { getPreviewImage } from "../lib/preview.js";
 import { readSkipped, saveSkipped } from "../lib/skipped.js";
 import { VIEWPORT, WAIT_MS, HIDE_SELECTORS, CLEANUP_SCRIPT } from "../lib/screenshot.js";
 
@@ -76,11 +78,18 @@ async function capture() {
           fs.writeFileSync(pictureOf(entry), bytes);
           if (bytes.length < NEARLY_EMPTY) entry.check = true;
         } catch (err) {
-          entry.problem = err.message;
+          const preview = await getPreviewImage(card.url, { service: false, sameSite: true }).catch(() => null);
+          if (preview) {
+            entry.type = preview.contentType;
+            entry.file = `${fileName(card.url)}-${card.id.replace(/-/g, "").slice(-6)}.${preview.contentType.split("/")[1]}`;
+            fs.writeFileSync(pictureOf(entry), preview.bytes);
+          } else {
+            entry.problem = err.message;
+          }
         }
         list[card.id] = entry;
         writeList();
-        console.log(`[${++done}/${todo.length}] ${card.title}: ${entry.problem || (entry.check ? "maybe empty, please check" : "✓")}`);
+        console.log(`[${++done}/${todo.length}] ${card.title}: ${entry.problem || (entry.check ? "maybe empty, please check" : entry.type ? "✓ (social preview)" : "✓")}`);
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, worker));
@@ -184,7 +193,7 @@ async function save() {
     const label = `[${i + 1}/${ready.length}] ${entry.title}`;
     try {
       const bytes = fs.readFileSync(pictureOf(entry));
-      const link = await saveImageToGitHub(github, fileName(entry.url), { bytes, contentType: "image/webp" });
+      const link = await saveImageToGitHub(github, fileName(entry.url), { bytes, contentType: entry.type || "image/webp" });
       await setThumbnail(notion, id, link);
       fs.rmSync(pictureOf(entry));
       delete list[id];

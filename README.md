@@ -48,6 +48,7 @@ If the live site can't be reached, it falls back to the saved copy in `public/da
 | `api/upload.js` | Your image uploads to the Screenshots gallery (`/api/upload`) | gallery tag (`GALLERY_TYPE`) |
 | `api/card.js` | Right-click → Delete: tags the card "delete" and unpublishes it (`/api/card`) | — |
 | `api/retake.js` | Right-click → Retake screenshot / Use social preview: new picture, link saved in Notion (`/api/retake`) | — |
+| `lib/tried.js` | Remembers cards without any picture | how long to wait (`RETRY_DAYS`) |
 | `lib/preview.js` | Finds a website's social preview image (the one WhatsApp shows) | size limits |
 | `api/archive.js` | The private `_archive` folder, behind a 6-digit PIN (`/api/archive`) | length limits (`LIMITS`) |
 | `scripts/sync-notion.mjs` | Saves Notion cards to `public/data/cms.json` (`npm run sync`) | — |
@@ -133,7 +134,8 @@ After that the card just uses that link, so each website is captured only once.
   browsers where your upload password is saved).
 - Want a fresh screenshot? Right-click the card (long press on phones) → **Retake screenshot**.
   It uses one or two of the daily free ones, and keeps the old picture if the new one fails.
-- **Website blocks screenshots?** Its social preview image is used instead, if it has one.
+- **Website blocks screenshots?** Its social preview image is used instead, by itself, if it
+  has one. If nothing works, the card is left alone for 30 days (`status/no-picture.json`).
   You can also pick it yourself: right-click → **Use social preview**.
 - Old screenshots in Notion's `screenshot` column are moved to GitHub automatically;
   after that the column isn't used and can be deleted.

@@ -18,7 +18,7 @@ import { fetchRow, setThumbnail } from "../lib/notion.js";
 import { saveImageToGitHub } from "../lib/github.js";
 import { passwordOk } from "../lib/password.js";
 import { readQuota } from "../lib/quota.js";
-import { fileName, findPreview, photograph, QuotaError, settings } from "../lib/thumbnails.js";
+import { fileName, findPreview, NoPictureError, photograph, QuotaError, settings } from "../lib/thumbnails.js";
 
 // How long the website gets to answer before we try the screenshot anyway
 const CHECK_MS = 8000;
@@ -65,7 +65,7 @@ export default async function handler(req, res) {
       try {
         ({ image, kind } = await photograph(github, row.url, { fresh: true }));
       } catch (err) {
-        if (err instanceof QuotaError) throw err;
+        if (!(err instanceof NoPictureError)) throw err;
         console.error(err);
         return res.status(422).json({ error: "The website blocks screenshots and has no preview image." });
       }
