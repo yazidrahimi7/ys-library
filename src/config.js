@@ -50,6 +50,7 @@ const config = {
       categories: [
         { id: "web", name: "Web" },
         { id: "mobile", name: "Mobile" },
+        { id: "landing-pages", name: "Landing pages" },
         { id: "video", name: "Video" },
         { id: "portfolio", name: "Portfolio" },
         { id: "screenshots", name: "Screenshots", layout: "gallery" },
