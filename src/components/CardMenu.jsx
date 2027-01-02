@@ -133,10 +133,10 @@ export default function CardMenu({ area, cards, retaking, onRetake, onRemove }) 
                 </Menu.Item>
                 <Menu.Item className="menu-item" onSelect={copyLink}><Icon name="copy" /> Copy link</Menu.Item>
               </>
-            ) : (
+            ) : item.thumbnail && (
               <Menu.Item className="menu-item" onSelect={view}><Icon name="maximize-2" /> View image</Menu.Item>
             )}
-            <Menu.Separator className="menu-line" />
+            {(item.url || item.thumbnail) && <Menu.Separator className="menu-line" />}
             {/* Only where there's a picture: not for uploads or list rows */}
             {item.url && spot.current?.classList.contains("card") && (
               <>

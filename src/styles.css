@@ -1168,6 +1168,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   .nav-locked .nav-lock { width: 16px; height: 16px; }
   /* While it slides, skip the top bar's blur: redrawing it every frame is slow */
   html.drawer-moving .topbar::before { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html.drawer-moving .topbar::after { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 @media (max-width: 767px) {
@@ -1344,27 +1345,39 @@ div.shot-img { height: 240px; background: var(--mid); }
    ============================================================ */
 
 /* ---------- Top bar: see-through, cards scroll underneath ----------
-   The blur sits on its own layer and fades out below the bar, so there's no
-   hard line where the cards pass under it. */
-.topbar { background: none; }
+   Two blur layers that reach past the top of the screen (so no cards show in
+   the gap above the bar) and melt away below it: a strong blur behind the bar,
+   and a light one that carries on a little further. No hard line anywhere. */
+.topbar { background: none; --fade: 36px; }
 .topbar.is-stuck { border-bottom-color: transparent; }
-.topbar::before {
+.topbar::before,
+.topbar::after {
   content: "";
   position: absolute;
-  inset: 0 0 -18px;
+  inset: -80px 0 calc(-1 * var(--fade));
   z-index: -1;
-  border-radius: inherit;
-  background: color-mix(in srgb, var(--panel) 78%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms ease;
 }
-.topbar.is-stuck::before { opacity: 1; }
-.topbar.is-hidden { transform: translateY(calc(-100% - 26px)); }
+.topbar::before {
+  background: linear-gradient(to top,
+    color-mix(in srgb, var(--panel) 50%, transparent),
+    color-mix(in srgb, var(--panel) 78%, transparent) calc(var(--fade) + 24px),
+    color-mix(in srgb, var(--panel) 92%, transparent) calc(var(--fade) + 64px));
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-mask-image: linear-gradient(to top, transparent 10px, rgb(0 0 0 / 0.2) 20px, rgb(0 0 0 / 0.75) 34px, #000 48px);
+  mask-image: linear-gradient(to top, transparent 10px, rgb(0 0 0 / 0.2) 20px, rgb(0 0 0 / 0.75) 34px, #000 48px);
+}
+.topbar::after {
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  -webkit-mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 0.5) 12px, #000 28px);
+  mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 0.5) 12px, #000 28px);
+}
+.topbar.is-stuck::before, .topbar.is-stuck::after { opacity: 1; }
+.topbar.is-hidden { transform: translateY(calc(-100% - 8px - var(--fade))); }
 /* Quiet grey is hard to read over moving pictures */
 .topbar.is-stuck :is(.crumbs, .crumbs a, .search, .search input::placeholder, .search-kbd) { color: var(--foreground-secondary); }
 
@@ -1515,7 +1528,8 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 }
 /* People who ask for less see-through or more contrast get a solid bar with an edge */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .topbar::before { inset: 0; background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; border-bottom: 1px solid var(--border-tertiary); }
+  .topbar::after { display: none; }
+  .topbar::before { inset: -80px 0 0; background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; border-bottom: 1px solid var(--border-tertiary); }
 }
 @media (prefers-contrast: more) {
   :root, :root[data-theme="dark"] { --text-2: var(--foreground-secondary); --border: var(--border-tertiary); --line: var(--background-tertiary); }
@@ -1544,6 +1558,11 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .chip:active { transform: scale(0.97); transition-duration: 100ms; }
 .list-search { flex: 0 1 260px; }
 /* Le Dot rows: the whole description, with its line breaks */
+/* Notes without a link, below a category's cards */
+.more { margin-top: 24px; }
+.more-title { margin: 0 0 12px; color: var(--text-2); font-size: 14px; font-weight: 500; line-height: 20px; }
+.more .link-row.is-note:hover, .more .link-row.is-note:active { background: none; }   /* nothing to open */
+
 .link-note { color: var(--text-2); font-size: 14px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 1199px) {
   .chip { height: 44px; padding: 0 16px; }

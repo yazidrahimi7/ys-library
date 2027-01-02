@@ -46,7 +46,7 @@ export default async function handler(req, res) {
     }
 
     // Already on the site, or already waiting for review
-    const duplicate = duplicateMessage(await checkLink(notion, submission.url));
+    const duplicate = submission.url && duplicateMessage(await checkLink(notion, submission.url));
     if (duplicate) return res.status(409).json({ error: duplicate });
 
     await createSubmission(notion, submission);
@@ -69,7 +69,9 @@ function clean(body) {
   // One or more categories (pages opened before this change still send one "type")
   const types = [...new Set((Array.isArray(body.types) ? body.types : [body.type]).map(str).filter(Boolean))];
 
-  if (!isWebLink(url)) return { error: "Please enter a valid website link (https://…)." };
+  // Without a link it's a note: then it needs a title and a description
+  if (url && !isWebLink(url)) return { error: "Please enter a valid website link (https://…)." };
+  if (!url && !(title && description)) return { error: "Without a link, add a title and a description." };
   if (thumbnail && !isWebLink(thumbnail)) return { error: "The image link must start with https://" };
   for (const [field, value] of Object.entries({ url, title, description, thumbnail })) {
     if (value.length > LIMITS[field]) return { error: `The ${field} is too long.` };

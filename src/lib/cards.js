@@ -45,7 +45,12 @@ export function sortCards(cards) {
 }
 const isStarred = (card) => (card.title.includes("⭐") ? 1 : 0);
 
-export const cardsFor = (cards, categoryId) => sortCards(cards.filter((c) => c.categories.includes(categoryId)));
+export const cardsFor = (cards, categoryId) => sortCards(cards.filter((c) => c.categories.includes(categoryId) && !isNote(c)));
+
+// A note has no link and no image, just a title and description (e.g. a Figma
+// plugin). Notes are listed under "More", below their category's cards.
+export const isNote = (card) => !card.url && !card.thumbnail;
+export const notesFor = (cards, categoryId) => sortCards(cards.filter((c) => c.categories.includes(categoryId) && isNote(c)));
 
 // Does the card have this Notion "type" tag? (any capitalisation)
 export const hasTag = (card, tag) => card.types.some((t) => t.toLowerCase() === String(tag).toLowerCase());

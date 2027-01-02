@@ -3,6 +3,7 @@
   "nothing here" message and the loading skeleton.
 */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import config from "../config.js";
 import { displayTitle, domainOf } from "../lib/cards.js";
 import Icon from "./Icon.jsx";
 // _archive's swipe list only loads once the folder is opened (it brings
@@ -219,14 +220,25 @@ export function LinkList({ items, onDelete }) {
   );
 }
 
+// Notes (no link, just a title and description) below a category's cards
+export function MoreList({ items }) {
+  if (!items.length) return null;
+  return (
+    <div className="more">
+      <h3 className="more-title">{config.moreHeading}</h3>
+      <LinkList items={items} />
+    </div>
+  );
+}
+
 function LinkRow({ item, bare = false }) {
-  // Archive rows may have no link: then the row is plain text.
+  // Notes and archive rows may have no link: then the row is plain text.
   // Inside a swipe row ("bare") the swipe row draws the padding and lines,
   // and the link can't be dragged (so a mouse drag swipes instead).
   const Tag = item.url ? "a" : "div";
   const linkProps = item.url ? { href: item.url, target: "_blank", rel: "noopener", draggable: false } : {};
   return (
-    <Tag className={"link-row" + (bare ? " is-bare" : "")} {...linkProps} data-card={bare ? undefined : item.id}>
+    <Tag className={"link-row" + (bare ? " is-bare" : "") + (item.url ? "" : " is-note")} {...linkProps} data-card={bare ? undefined : item.id}>
       <span className="link-icon">{item.url ? <Favicon url={item.url} /> : <Icon name="type" />}</span>
       <span className="link-text">
         <span className="link-title">{displayTitle(item.title) || domainOf(item.url)}</span>

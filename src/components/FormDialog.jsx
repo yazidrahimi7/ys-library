@@ -83,6 +83,8 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
   }, [link, open, mode]);
   const duplicate = mode === "website" && (check?.status === "published" || check?.status === "pending");
 
+  const noLink = !link.trim();   // then it's a note: a title and description instead
+
   const images = mode === "archive" && archiveTab.images;
   const t = mode === "archive"
     ? { ...TEXT.archive, title: `Add to ${archiveTab.name}`, done: `Saved to ${archiveTab.name}` }
@@ -209,13 +211,13 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
 
           {mode === "website" && (
             <>
-              <FormField label="Website URL" required error={duplicate ? check.message : undefined} hint={checkHint(check)}>
+              <FormField label="Website URL" optional error={duplicate ? check.message : undefined} hint={checkHint(check) || (noLink ? "No link? Add a title and description instead" : undefined)}>
                 <input name="url" type="url" placeholder="https://example.com" maxLength={500} onChange={(e) => setLink(e.target.value)} />
               </FormField>
-              <FormField label="Title" optional hint="Leave empty to use the domain name">
+              <FormField label="Title" required={noLink} optional={!noLink} hint={noLink ? undefined : "Leave empty to use the domain name"}>
                 <input name="title" type="text" maxLength={100} />
               </FormField>
-              <FormField label="Description" optional maxLength={300}>
+              <FormField label="Description" required={noLink} optional={!noLink} maxLength={300}>
                 <textarea name="description" rows={2} placeholder="What makes it great?" />
               </FormField>
               <FormField label="Categories" required hint="Pick all that fit">
@@ -264,7 +266,7 @@ function checkHint(check) {
 async function submitWebsite(data) {
   data.url = normalizeUrl(data.url);
   if (data.thumbnail) data.thumbnail = normalizeUrl(data.thumbnail);
-  if (!data.url) throw new Error("Please enter the website link.");
+  if (!data.url && !(data.title.trim() && data.description.trim())) throw new Error("Add a website link, or a title and a description.");
   if (!data.types.length) throw new Error("Please pick at least one category.");
   const res = await fetch("/api/submit", {
     method: "POST",

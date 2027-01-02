@@ -4,7 +4,7 @@
 */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import config, { allCategories, isGallery, isLocked } from "./config.js";
-import { cardsFor, displayTitle, hasTag, isFeatured, loadCards, matches, savedPassword, sortCards } from "./lib/cards.js";
+import { cardsFor, displayTitle, hasTag, isFeatured, isNote, loadCards, matches, notesFor, savedPassword, sortCards } from "./lib/cards.js";
 import { deleteFromArchive, rowsInTab } from "./lib/archive.js";
 import {
   PasswordError, rememberPicture, rememberRemoved, removeCard, restoreCard, restoreScreenshot,
@@ -12,7 +12,7 @@ import {
 } from "./lib/removeCard.js";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
-import { CardGrid, EmptyState, LinkList, ListSearch, Masonry, SectionHead, Skeleton, TabChips } from "./components/Cards.jsx";
+import { CardGrid, EmptyState, LinkList, ListSearch, Masonry, MoreList, SectionHead, Skeleton, TabChips } from "./components/Cards.jsx";
 import FormDialog from "./components/FormDialog.jsx";
 import PinDialog from "./components/PinDialog.jsx";
 import PasswordDialog from "./components/PasswordDialog.jsx";
@@ -263,20 +263,22 @@ export default function App() {
     // Search results
     if (query) {
       const results = sortCards(cards.filter((c) => matches(c, query)));
+      const sites = results.filter((c) => !isNote(c));
+      const notes = results.filter(isNote);
       return (
         <section className="section">
           <SectionHead title={`Results for “${query}”`} note={`${results.length} result${results.length === 1 ? "" : "s"}`} />
-          {results.length
-            ? <CardGrid cards={results} onOpenImage={openImage} />
-            : <EmptyState title="No results" text="Nothing matches your search. Try another word." />}
+          {sites.length > 0 && <CardGrid cards={sites} onOpenImage={openImage} />}
+          <MoreList items={notes} />
+          {!results.length && <EmptyState title="No results" text="Nothing matches your search. Try another word." />}
         </section>
       );
     }
 
     // "All": Featured + a preview of every category + "More" list at the bottom
     if (activeId === "all") {
-      const featured = sortCards(cards.filter(isFeatured));
-      const more = sortCards(cards.filter((c) => hasTag(c, config.moreTag) && c.url));
+      const featured = sortCards(cards.filter((c) => isFeatured(c) && !isNote(c)));
+      const more = sortCards(cards.filter((c) => hasTag(c, config.moreTag)));
       return (
         <>
           {featured.length > 0 && (
@@ -285,11 +287,13 @@ export default function App() {
           {allCategories.map((cat) => {
             if (isGallery(cat) || isLocked(cat)) return null;   // own page only
             const list = cardsFor(cards, cat.id);
-            if (!list.length) return null;
+            const notes = notesFor(cards, cat.id);
+            if (!list.length && !notes.length) return null;
             return (
               <section className="section" key={cat.id}>
                 <SectionHead title={cat.name} viewAll={list.length > PREVIEW_COUNT ? cat.id : null} />
-                <CardGrid cards={list.slice(0, PREVIEW_COUNT)} onOpenImage={openImage} />
+                {list.length > 0 && <CardGrid cards={list.slice(0, PREVIEW_COUNT)} onOpenImage={openImage} />}
+                <MoreList items={notes} />
               </section>
             );
           })}
@@ -335,10 +339,11 @@ export default function App() {
     // One category
     const list = cardsFor(cards, active.id);
     const gallery = isGallery(active);
+    const notes = gallery ? [] : notesFor(cards, active.id);
     return (
       <section className="section">
         <SectionHead title={active.name} />
-        {list.length === 0 ? (
+        {list.length === 0 ? notes.length === 0 && (
           <EmptyState
             title={`Nothing in ${active.name} yet`}
             text={gallery ? "Uploaded screenshots will show up here." : "New finds will show up here."}
@@ -349,6 +354,7 @@ export default function App() {
         ) : (
           <CardGrid cards={list} onOpenImage={openImage} />
         )}
+        <MoreList items={notes} />
       </section>
     );
   }, [loaded, showSkeleton, query, cards, activeId, active, archive, tab, tabQuery]);   // eslint-disable-line react-hooks/exhaustive-deps

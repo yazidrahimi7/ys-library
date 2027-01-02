@@ -99,7 +99,7 @@ Cards are managed in the **library CMS** Notion database.
 | `url` | Where the card links (opens in a new tab). `https://` is added if missing |
 | `thumbnail` | Image link for the card. Leave empty to get an automatic screenshot |
 | `description` | Card description |
-| `type` | Categories the card appears in (tag names must match the sidebar names in `src/config.js`; cards tagged `Learn` show under **UX** too). Add the **Featured** tag to also show it in the Featured row, or the **More** tag to list it at the bottom of the All page |
+| `type` | Categories the card appears in (tag names must match the sidebar names in `src/config.js`; cards tagged `Learn` show under **UX** too). Add the **Featured** tag to also show it in the Featured row, or the **More** tag to list it at the bottom of the All page. A row with no `url` (e.g. a Figma plugin) needs a `title` and `description`, and is listed under **More** below its category's cards |
 | `Published` | Only checked rows appear on the site |
 | `tags` | Optional. Free-form tags for gallery images, filled by the Upload form |
 | `order` | Optional Number column. Position: 1 first, 2 second… Empty = after numbered cards |
