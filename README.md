@@ -209,7 +209,7 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   can't be read again**, so keep a copy in a safe place and never change it.
 - **Videos in Le Dot:** a note can have one video (MP4, MOV or WebM, up to 100 MB). It goes from the
   browser straight to a **private** Vercel Blob store; the links to watch it stop working after
-  6 hours. In Notion the note ends with a `[video:…]` line (leave it there): only
+  6 hours. If a device can't play it straight from the store, it's loaded through `api/video.js`. In Notion the note ends with a `[video:…]` line (leave it there): only
   a reference, it can't be opened. Anyone with access to the Vercel account can open the video. Deleting the note erases its video for good.
   Uploads stop at 900 MB in total, because going over the free 1 GB locks the store for 30 days.
   Setup: in Vercel open the project → **Storage** → **Create Storage** → **Blob** → access **Private**,

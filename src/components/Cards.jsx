@@ -242,7 +242,7 @@ function LinkRow({ item, bare = false }) {
         <span className="link-title">{displayTitle(item.title) || domainOf(item.url)}</span>
         {item.url && <span className="link-domain">{domainOf(item.url)}</span>}
         {!item.url && item.description && <span className="link-note">{item.description}</span>}
-        {item.video !== undefined && <NoteVideo src={item.video} title={displayTitle(item.title)} />}
+        {item.video !== undefined && <NoteVideo src={item.video} backup={item.videoBackup} title={displayTitle(item.title)} />}
       </span>
       {item.url && (
         <span className="link-arrow" aria-hidden="true"><Icon name="arrow-up-right" /></span>
@@ -253,19 +253,38 @@ function LinkRow({ item, bare = false }) {
 
 // A note's private video (Le Dot). Only its first frame loads until it's played.
 // Dragging the progress bar must not swipe the row away, so presses stay here.
-function NoteVideo({ src, title }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return <span className="link-note">The video can't load right now. Reload the page to try again.</span>;
+// If it won't play straight from the store, it's loaded through our own site
+// (api/video.js), which answers phones the way they expect.
+function NoteVideo({ src, backup, title }) {
+  const sources = [src, backup].filter(Boolean);
+  const [tried, setTried] = useState(0);
+  const [problem, setProblem] = useState("");
+  const video = useRef(null);
+  const current = sources[tried];
+  const onError = async () => {
+    if (tried < sources.length - 1) return setTried(tried + 1);
+    // Does the file arrive? Then it's the format this device can't play.
+    const status = backup ? await fetch(backup, { headers: { Range: "bytes=0-1" } }).then((r) => r.status, () => 0) : 0;
+    setProblem(status === 206
+      ? "This device can't play this video's format. Try saving it as an H.264 MP4 and adding it again."
+      : status === 403 ? "This video's link has expired. Reload the page to watch it."
+      : `The video can't load right now${status ? ` (error ${status})` : ""}. Reload the page to try again.`);
+  };
+  // It can fail before the row is on the page, when onError isn't heard yet
+  useEffect(() => { if (video.current?.error) onError(); }, [current]);
+  if (!current || problem) return <span className="link-note">{problem || "The video can't load right now. Reload the page to try again."}</span>;
   return (
     <video
+      key={current}
+      ref={video}
       className="note-video"
-      src={`${src}#t=0.001`}   // iPhones show a blank box without a start time
+      src={`${current}#t=0.001`}   // iPhones show a blank box without a start time
       aria-label={`Video: ${title}`}
       controls
       playsInline
       preload="metadata"
       onPointerDown={(e) => e.stopPropagation()}
-      onError={() => setFailed(true)}
+      onError={onError}
     />
   );
 }

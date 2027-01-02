@@ -32,7 +32,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { ARCHIVE_TABS, createArchiveImage, fetchPublishedCards, createArchiveRow, fetchRow, SECRET_TABS, setPublished, setText, VIDEO_TABS } from "../lib/notion.js";
 import { hasKey, isSealed, seal, unseal } from "../lib/secret.js";
-import { deleteVideo, hasVideoStore, isVideoPath, splitVideo, startUpload, VideoError, videoExists, watchLinks, withVideo } from "../lib/videos.js";
+import { backupLink, deleteVideo, hasVideoStore, isVideoPath, splitVideo, startUpload, VideoError, videoExists, watchLinks, withVideo } from "../lib/videos.js";
 
 // Length limits (characters)
 const LIMITS = { title: 200, url: 1000, description: 2000 };
@@ -150,7 +150,8 @@ function readable(card) {
 }
 
 // Takes the video out of each note's description and adds `video`: a link to
-// watch it, or "" when the store can't be reached (the note still shows)
+// watch it, or "" when the store can't be reached (the note still shows), and
+// `videoBackup`: another way to load it, for when that link won't play
 async function addVideos(cards) {
   const split = cards.map((c) => (isIn(VIDEO_TABS, c) ? splitVideo(c.description) : { description: c.description, path: "" }));
   const paths = split.map((s) => s.path).filter(Boolean);
@@ -158,7 +159,7 @@ async function addVideos(cards) {
   const links = await watchLinks(paths).catch((err) => { console.error(err); return []; });
   return cards.map((c, i) => {
     const { description, path } = split[i];
-    return path ? { ...c, description, video: links[paths.indexOf(path)] || "" } : c;
+    return path ? { ...c, description, video: links[paths.indexOf(path)] || "", videoBackup: backupLink(path) } : c;
   });
 }
 
