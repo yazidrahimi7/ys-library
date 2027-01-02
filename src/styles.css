@@ -558,6 +558,11 @@ a { color: inherit; }
 .shot-img { display: block; width: 100%; height: auto; }
 .shot-img.is-loading { min-height: 240px; }   /* room for the shimmer before the size is known */
 div.shot-img { height: 240px; background: var(--mid); }
+/* Le Mage: a double-click blurs or unblurs. Scaled up so no clear edge shows. */
+.shot-img { transition: filter 320ms var(--ease-out), transform 320ms var(--ease-out); }
+.shot.is-blurred { cursor: default; isolation: isolate; }
+.shot.is-blurred .shot-img { filter: blur(14px) brightness(0.92); transform: scale(1.12); }
+@media (prefers-reduced-motion: reduce) { .shot-img { transition: none; } }
 
 /* ============================================================
    LOADING — shimmer on placeholders and images still loading

@@ -2,7 +2,7 @@
   CARDS — website cards, the image gallery (masonry), link lists, the
   "nothing here" message and the loading skeleton.
 */
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { displayTitle, domainOf } from "../lib/cards.js";
 import Icon from "./Icon.jsx";
 // _archive's swipe list only loads once the folder is opened (it brings
@@ -129,7 +129,50 @@ export function Favicon({ url }) {
 
 // Columns of images; how many is set by --gallery-columns in the CSS
 // (4 desktop, 3 tablet, 2 phone). Images fill the columns left to right.
-export function Masonry({ items, onOpenImage }) {
+// With `blurred`, each image is blurred until it's double-clicked. Then one
+// click opens it, and another double-click blurs it again. Leaving the gallery
+// blurs them all.
+const DOUBLE_CLICK_MS = 450;
+const OPEN_WAIT_MS = 300;   // a click on a clear image waits this long for a second one
+export function Masonry({ items, onOpenImage, blurred = false }) {
+  const [shown, setShown] = useState(() => new Set());
+  const last = useRef({ id: null, time: -Infinity });   // the click before this one
+  const switched = useRef({ id: null, time: -Infinity });   // the last blur / unblur
+  const opening = useRef(0);
+  useEffect(() => () => clearTimeout(opening.current), []);   // never open after the folder locks
+  const isBlurred = (item) => blurred && !shown.has(item.id);
+
+  const open = (item, known = shown) => {
+    // The viewer's arrows skip images that are still blurred
+    const list = blurred ? items.filter((c) => known.has(c.id)) : items;
+    onOpenImage(list, list.indexOf(item));
+  };
+  // Clicks are timed here because phones don't reliably send "dblclick"
+  const onClick = (e, item) => {
+    if (!blurred) return open(item);
+    clearTimeout(opening.current);
+    const within = (ref, ms) => ref.current.id === item.id && e.timeStamp - ref.current.time < ms;
+    const now = { id: item.id, time: e.timeStamp };
+
+    // detail 0: the keyboard, or "View image" in the right-click menu
+    if (e.detail === 0) {
+      const next = new Set(shown).add(item.id);
+      setShown(next);
+      return open(item, next);
+    }
+    if (within(switched, DOUBLE_CLICK_MS)) return;   // a third quick click does nothing
+    if (within(last, isBlurred(item) ? DOUBLE_CLICK_MS : OPEN_WAIT_MS)) {
+      const next = new Set(shown);
+      if (!next.delete(item.id)) next.add(item.id);
+      setShown(next);
+      switched.current = now;
+      last.current = { id: null, time: -Infinity };
+      return;
+    }
+    last.current = now;
+    if (!isBlurred(item)) opening.current = setTimeout(() => open(item), OPEN_WAIT_MS);
+  };
+
   const count = useGalleryColumns();
   const columns = Array.from({ length: count }, () => []);
   items.forEach((item, i) => columns[i % count].push([item, i]));
@@ -138,7 +181,7 @@ export function Masonry({ items, onOpenImage }) {
       {columns.map((col, c) => (
         <div className="masonry-col" key={c}>
           {col.map(([item, i]) => (
-            <button className="shot" data-card={item.id} key={`${item.id}-${i}`} aria-label={`View ${displayTitle(item.title)}`} onClick={() => onOpenImage(items, i)}>
+            <button className={"shot" + (isBlurred(item) ? " is-blurred" : "")} data-card={item.id} key={`${item.id}-${i}`} aria-label={`${isBlurred(item) ? "Blurred image:" : "View"} ${displayTitle(item.title)}`} onClick={(e) => onClick(e, item)}>
               <LazyImage className="shot-img" src={item.thumbnail} />
             </button>
           ))}

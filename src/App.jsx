@@ -321,7 +321,7 @@ export default function App() {
           )}
           {archive.pin ? (
             list.length
-              ? tab.images ? <Masonry items={list} onOpenImage={openImage} /> : <LinkList key={tab.id} items={list} onDelete={removeFromArchive} />
+              ? tab.images ? <Masonry items={list} onOpenImage={openImage} blurred /> : <LinkList key={tab.id} items={list} onDelete={removeFromArchive} />
               : rows.length
                 ? <EmptyState title="No results" text="Nothing matches your search. Try another word." />
                 : <EmptyState title={`Nothing in ${tab.name} yet`} text="Things you add will show up here." action={emptyAction("Add")} />

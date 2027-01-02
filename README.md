@@ -183,7 +183,10 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
 - **Tabs:** the chips at the top are **Social media** (opens first), **Le Mage** and **Le Dot**.
   Le Mage is a gallery of images, saved exactly as they are (up to 4.4 MB). They're kept in Notion
   as the row's page cover, not in the public assets repo. A small copy (the row's page icon) is
-  shown in the grid so it opens fast; opening an image loads the original. Right-click or hold one to delete it.
+  shown in the grid so it opens fast; opening an image loads the original.
+  Images are blurred until you double-click (or double-tap) them; after that one click opens them,
+  and another double-click blurs them again.
+  They all blur when you leave the tab or the folder. Right-click or hold one to delete it.
   Le Dot rows are a name and a description, and it has its own search box. Change the tabs in
   `tabs` in `src/config.js` and `ARCHIVE_TABS` in `lib/notion.js`.
 - **Adding:** the **Add** button adds to the open tab. Its form has just **Title** and **URL**,
