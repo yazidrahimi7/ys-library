@@ -53,10 +53,12 @@ export class Av1Player {
       if (this.closed) return;
       await new Promise((done, fail) => {
         this.worker = new Worker(`/av1/worker.js?${track.codedWidth}x${track.codedHeight}`);
-        this.worker.onerror = () => fail(new Error("The AV1 decoder couldn't start."));
+        // Once it's running, `fail` does nothing: then it has to be shown here
+        const broke = (err) => { fail(err); if (this.state.ready) this.set({ error: err.message }); };
+        this.worker.onerror = (e) => broke(new Error(`The AV1 decoder stopped (${e.message || "couldn't start"}).`));
         this.worker.onmessage = ({ data }) => {
           if (data.type === "ready") { this.stats.fast = data.fast; done(); }
-          else if (data.type === "error") fail(new Error(data.message));
+          else if (data.type === "error") broke(new Error(`The AV1 decoder stopped (${data.message}).`));
           else if (!this.closed) this.onFrame(data);
         };
       });

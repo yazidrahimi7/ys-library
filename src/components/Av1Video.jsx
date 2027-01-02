@@ -127,7 +127,7 @@ export default function Av1Video({ links, title, onProblem }) {
       role="group"
       aria-label={`Video: ${title}`}
       onPointerDown={(e) => e.stopPropagation()}   // or dragging the bar would swipe the row
-      onPointerMove={stir}
+      onPointerMove={moving ? undefined : stir}
     >
       <div className="av1-shade" ref={shade} />
       <div className="av1-picture" ref={holder} onClick={onPicture} {...swipeHandlers} />

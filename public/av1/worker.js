@@ -7,7 +7,27 @@
 // A tiny WebAssembly file that is only valid where "SIMD" (faster maths) works
 const SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const fast = WebAssembly.validate(SIMD);
-importScripts(`ogv-decoder-video-av1-${fast ? "simd-" : ""}wasm.js`);
+const name = `ogv-decoder-video-av1-${fast ? "simd-" : ""}wasm`;
+importScripts(`${name}.js`);
+
+// The decoder comes with 64 KB of stack; real videos need more and crash it.
+// "sp" was added by scripts/patch-av1-decoder.mjs
+const STACK = 8 * 1024 * 1024;
+let wasm;
+function instantiateWasm(imports, done) {
+  fetch(`${name}.wasm?sp`)
+    .then((res) => { if (!res.ok) throw new Error(`The AV1 decoder didn't load (${res.status})`); return res.arrayBuffer(); })
+    .then((bytes) => WebAssembly.instantiate(bytes, imports))
+    .then(({ instance }) => { wasm = instance.exports; done(instance); })
+    .catch(failed);
+  return {};
+}
+function moreStack(made) {
+  const from = made._malloc(STACK);
+  if (!from) throw new Error("Not enough memory for the AV1 decoder");
+  wasm.sp.value = (from + STACK) & ~15;   // it grows downwards
+}
+const failed = (err) => postMessage({ type: "error", message: String(err?.message || err) });
 
 const [width, height] = location.search.slice(1).split("x").map(Number);
 const videoFormat = {
@@ -17,9 +37,9 @@ const videoFormat = {
 
 let decoder;
 let todo = [], newest = 0, busy = false;
-const ready = (fast ? OGVDecoderVideoAV1SIMDW : OGVDecoderVideoAV1W)({ videoFormat, locateFile: (name) => name })
-  .then((made) => new Promise((done) => made.init(() => { decoder = made; postMessage({ type: "ready", fast }); done(); })));
-ready.catch((err) => postMessage({ type: "error", message: String(err?.message || err) }));
+const ready = (fast ? OGVDecoderVideoAV1SIMDW : OGVDecoderVideoAV1W)({ videoFormat, instantiateWasm })
+  .then((made) => new Promise((done) => { moreStack(made); made.init(() => { decoder = made; postMessage({ type: "ready", fast }); done(); }); }));
+ready.catch(failed);
 
 onmessage = async ({ data }) => {
   newest = data.run;
@@ -37,6 +57,10 @@ function next() {
   if (!job) { busy = false; return; }
   const { run, time, data } = job;
   const start = performance.now();
+  try { decode(run, time, data, start); } catch (err) { return failed(err); }
+  turn.port2.postMessage(0);
+}
+function decode(run, time, data, start) {
   decoder.processFrame(data, (ok) => {
     const ms = performance.now() - start;
     const f = ok ? decoder.frameBuffer : null;
@@ -47,5 +71,4 @@ function next() {
     const buffers = [...new Set(planes.map((p) => p.bytes.buffer))];
     postMessage({ type: "frame", run, time, ms, picture: { width, height, chromaWidth, chromaHeight, displayWidth, displayHeight, planes } }, buffers);
   });
-  turn.port2.postMessage(0);
 }
