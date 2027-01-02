@@ -3,6 +3,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
+    "api/video.js": {
+      "maxDuration": 60
+    },
     "api/thumb.js": {
       "maxDuration": 60
     },

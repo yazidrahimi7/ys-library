@@ -3,11 +3,13 @@
   Cards.jsx loads this only when the device's own player gives up.
   The picture comes from src/lib/av1Player.js; nothing is converted or stored.
 
-  The file is fetched when the note is on screen (big ones after a tap), and the
-  player stops when the note is scrolled away.
+  The video loads when the note is on screen (big ones after a tap) and can play
+  while it's still loading. Scrolling away stops the player, not the loading.
+  It starts muted. In full screen, swiping down closes it.
 */
 import { useEffect, useRef, useState } from "react";
 import { Av1Player } from "../lib/av1Player.js";
+import { VideoFile } from "../lib/videoFile.js";
 import Icon from "./Icon.jsx";
 
 const LOAD_BY_ITSELF = 30 * 1024 * 1024;   // bytes; bigger ones wait for a tap
@@ -15,18 +17,17 @@ const HIDE_BAR_AFTER = 2500;
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export default function Av1Video({ link, title, onProblem }) {
+export default function Av1Video({ links, title, onProblem }) {
   const box = useRef(null);
   const holder = useRef(null);
   const player = useRef(null);
   const file = useRef(null);                       // the video, kept in memory while the note is open
-  const size = useRef(0);
   const dragging = useRef(false);
+  const tapped = useRef(false);                    // play was tapped before it was ready
   const [near, setNear] = useState(false);         // on screen
   const [wanted, setWanted] = useState(false);     // a big one was tapped
   const [big, setBig] = useState(0);               // its size in MB, when it waits for a tap
-  const [loaded, setLoaded] = useState(0);         // download, 0 to 100
-  const [state, setState] = useState({ ready: false, playing: false, waiting: false, time: 0, duration: 0 });
+  const [state, setState] = useState({ ready: false, playing: false, waiting: false, time: 0, duration: 0, muted: true });
   const [shape, setShape] = useState(9 / 16);
   const [full, setFull] = useState(false);
   const [quiet, setQuiet] = useState(false);       // playing and untouched: the bar fades away
@@ -37,38 +38,42 @@ export default function Av1Video({ link, title, onProblem }) {
     return () => seen.disconnect();
   }, []);
 
+  useEffect(() => () => file.current?.close(), []);
+  const active = near || full;
   useEffect(() => {
-    if (!near && !full) return;
-    const stop = new AbortController();
+    if (!active) return;
+    let stopped = false;
     (async () => {
       try {
-        if (!size.current) size.current = await sizeOf(link, stop.signal);
-        if (size.current > LOAD_BY_ITSELF && !wanted) return setBig(Math.round(size.current / 1024 / 1024));
+        if (!file.current || file.current.closed) file.current = new VideoFile(links);
+        const size = await (file.current.opening ||= file.current.open(LOAD_BY_ITSELF));
+        if (stopped) return;
+        if (size > LOAD_BY_ITSELF && !wanted) return setBig(Math.round(size / 1024 / 1024));
         setBig(0);
-        file.current ||= await download(link, size.current, setLoaded, stop.signal);
-        if (stop.signal.aborted) return;
+        file.current.open();   // a big one still has to start
         // A new canvas each time: one that was closed can't be drawn on again
         const canvas = document.createElement("canvas");
         holder.current.replaceChildren(canvas);
         const made = new Av1Player(canvas, (s) => {
-          if (stop.signal.aborted) return;
+          if (stopped) return;
           if (s.error) return onProblem(s.error);
           if (made.info) setShape(made.info.width / made.info.height);
           setState({ ...s });
+          if (s.ready && tapped.current) { tapped.current = false; made.play(); }
         });
         player.current = made;
         made.open(file.current);
       } catch (err) {
-        if (!stop.signal.aborted) onProblem(err.message);
+        if (!stopped) onProblem(err.message);
       }
     })();
     return () => {
-      stop.abort();
+      stopped = true;
       player.current?.close();
       player.current = null;
-      setState((s) => ({ ...s, ready: false, playing: false, waiting: false, time: 0 }));
+      setState((s) => ({ ...s, ready: false, playing: false, waiting: false, time: 0, muted: true }));
     };
-  }, [near || full, wanted, link]);
+  }, [active, wanted]);
 
   // The bar fades while it plays, and comes back with a tap or the mouse
   const timer = useRef(0);
@@ -92,13 +97,54 @@ export default function Av1Video({ link, title, onProblem }) {
     };
   }, [full]);
 
-  const { ready, playing, waiting, time, duration } = state;
+  // Full screen: the video follows the finger down, and closes if let go far or fast enough
+  const swipe = useRef(null);
+  const swiped = useRef(false);                    // that wasn't a tap
+  const move = (y, animated) => {
+    const el = box.current;
+    el.style.transition = animated ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+    el.style.transform = y ? `translateY(${y}px)` : "";
+  };
+  const swipeStart = (e) => {
+    swiped.current = false;
+    if (full && e.isPrimary) swipe.current = { y: e.clientY, x: e.clientX, last: e.clientY, when: e.timeStamp, speed: 0, on: false };
+  };
+  const swipeMove = (e) => {
+    const s = swipe.current;
+    if (!s || !e.isPrimary) return;
+    const dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.hypot(dy, e.clientX - s.x) < 10) return;
+      swiped.current = true;
+      if (dy < Math.abs(e.clientX - s.x)) { swipe.current = null; return; }
+      s.on = true;
+      s.y += 10;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const gap = e.timeStamp - s.when;
+    if (gap > 0) s.speed = 0.6 * ((e.clientY - s.last) / gap) + 0.4 * s.speed;   // px per ms
+    Object.assign(s, { last: e.clientY, when: e.timeStamp });
+    move(Math.max(0, e.clientY - s.y));
+  };
+  const swipeEnd = (e) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s?.on) return;
+    const dy = s.last - s.y, speed = e.timeStamp - s.when > 80 ? 0 : s.speed;
+    const leave = e.type === "pointerup" && dy > 0 && speed > -0.2 && (dy > innerHeight * 0.18 || speed > 0.5);
+    if (!leave) return move(0, true);
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!calm) move(innerHeight, true);
+    setTimeout(() => { if (box.current) { move(0); setFull(false); } }, calm ? 0 : 200);
+  };
+
+  const { ready, playing, waiting, time, duration, muted, hasSound, soundLoading } = state;
   const toggle = () => {
-    if (big) return setWanted(true);
-    if (!ready) return;
+    if (!ready) { tapped.current = true; if (big) setWanted(true); return; }
     playing ? player.current.pause() : player.current.play();
   };
   const onPicture = () => {
+    if (swiped.current) return;
     const hidden = playing && quiet;
     stir();
     if (!hidden) toggle();   // the first tap only brings the bar back
@@ -115,19 +161,27 @@ export default function Av1Video({ link, title, onProblem }) {
       onPointerDown={(e) => e.stopPropagation()}   // or dragging the bar would swipe the row
       onPointerMove={stir}
     >
-      <div className="av1-picture" ref={holder} onClick={onPicture} />
+      <div
+        className="av1-picture" ref={holder} onClick={onPicture}
+        onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd} onPointerCancel={swipeEnd}
+      />
       {!playing && !busy && (
         <button type="button" className="av1-start" aria-label={big ? `Load video, ${big} MB` : "Play"} onClick={toggle}>
           <Icon name="play" />
         </button>
       )}
-      {busy && <span className="av1-busy" role="status"><span className="spinner" aria-hidden="true" />{!ready && loaded < 100 ? `Loading ${loaded}%` : ""}</span>}
+      {busy && <span className="av1-busy" role="status"><span className="spinner" aria-hidden="true" />Loading…</span>}
       {big > 0 && <span className="av1-size">{big} MB</span>}
+      {ready && hasSound && (
+        <button type="button" className="av1-sound" aria-label={muted ? "Turn sound on" : "Mute"} onClick={() => { stir(); player.current.setMuted(!muted); }}>
+          {soundLoading ? <span className="spinner" aria-hidden="true" /> : <Icon name={muted ? "volume-x" : "volume-2"} />}
+        </button>
+      )}
       {ready && (
         <div className="av1-bar" onFocus={stir}>
           <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={toggle}><Icon name={playing ? "pause" : "play"} /></button>
           <input
-            type="range" min="0" max={duration || 1} step="0.01" value={time}
+            type="range" min="0" max={duration || 1} step="0.01" value={Math.min(time, duration || 1)} disabled={!duration}
             aria-label="Position" aria-valuetext={`${clock(time)} of ${clock(duration)}`}
             style={{ "--done": `${(time / (duration || 1)) * 100}%` }}
             onPointerDown={() => { dragging.current = true; }}
@@ -142,28 +196,4 @@ export default function Av1Video({ link, title, onProblem }) {
       )}
     </div>
   );
-}
-
-async function sizeOf(link, signal) {
-  const res = await fetch(link, { headers: { Range: "bytes=0-1" }, signal });
-  const size = Number(res.headers.get("content-range")?.split("/")[1]);
-  if (res.status !== 206 || !size) throw new Error(`The video can't load right now (error ${res.status}). Reload the page to try again.`);
-  return size;
-}
-
-// The whole file, once: asking for it in pieces would cost far more requests
-async function download(link, size, onProgress, signal) {
-  const res = await fetch(link, { signal });
-  if (!res.ok) throw new Error(`The video can't load right now (error ${res.status}). Reload the page to try again.`);
-  const parts = [], reader = res.body.getReader();
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    got += value.length;
-    onProgress(Math.min(100, Math.floor((got / size) * 100)));
-  }
-  if (got < size) throw new Error("The video didn't load completely. Reload the page to try again.");
-  return new Blob(parts, { type: "video/mp4" });
 }

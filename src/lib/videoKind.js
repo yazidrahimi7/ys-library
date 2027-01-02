@@ -8,7 +8,16 @@ const NAMES = { avc1: "H.264", avc3: "H.264", hvc1: "HEVC", hev1: "HEVC", dvh1: 
 const MAX_MOOV = 8 * 1024 * 1024;
 
 // `link` must answer Range requests. → "HEVC, hev1.2, 1920×1080", or "" if unknown
-export async function videoKind(link) {
+const known = new Map();   // asked once per video, however often its row is drawn
+export function videoKind(link) {
+  if (!known.has(link)) {
+    const answer = lookUp(link);
+    known.set(link, answer);
+    answer.catch(() => known.delete(link));
+  }
+  return known.get(link);
+}
+async function lookUp(link) {
   const read = async (start, end) => {
     const res = await fetch(link, { headers: { Range: `bytes=${start}-${end}` } });
     if (res.status !== 206) throw new Error(`Answered ${res.status}`);

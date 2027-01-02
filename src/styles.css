@@ -1697,6 +1697,10 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .av1 .icon-play, .av1 .icon-pause { fill: currentColor; }
 .av1 .av1-start { position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--brand-base); color: #0a0b0f; }
 .av1 .av1-start .icon { width: 22px; height: 22px; margin-left: 3px; }
+.av1 .av1-sound { position: absolute; top: 8px; right: 8px; border-radius: 50%; background: rgb(10 11 15 / 0.75); transition: opacity 200ms ease, transform 100ms ease-out; }
+.av1.is-quiet .av1-sound[aria-label="Mute"] { opacity: 0; pointer-events: none; }
+.av1.is-full { touch-action: none; }
+.av1.is-full .av1-sound { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
 .av1-busy, .av1-size { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: rgb(10 11 15 / 0.75); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .av1-size { top: calc(50% + 52px); }
 .av1-bar { position: absolute; inset: auto 8px 8px; display: flex; align-items: center; border-radius: 10px; background: rgb(10 11 15 / 0.75); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: opacity 200ms ease; }

@@ -265,8 +265,16 @@ function NoteVideo({ src, backup, title }) {
   const [av1, setAv1] = useState(false);
   const video = useRef(null);
   const current = sources[tried];
+  const findKind = () => videoKind(src).catch(() => videoKind(backup)).catch(() => "");
+  // Known not to play AV1? Then look at the file now, not after the device gave up.
+  useEffect(() => {
+    if (!src || !backup || document.createElement("video").canPlayType('video/mp4; codecs="av01.0.04M.08"')) return;
+    let gone = false;
+    findKind().then((kind) => { if (!gone && kind.startsWith("AV1")) setAv1(true); });
+    return () => { gone = true; };
+  }, [src]);
   const onError = async () => {
-    const kind = backup ? await videoKind(backup).catch(() => "") : "";
+    const kind = backup ? await findKind() : "";
     if (kind.startsWith("AV1")) return setAv1(true);
     if (tried < sources.length - 1) return setTried(tried + 1);
     // Does the file arrive? Then it's the format this device can't play.
@@ -279,7 +287,7 @@ function NoteVideo({ src, backup, title }) {
   // It can fail before the row is on the page, when onError isn't heard yet
   useEffect(() => { if (video.current?.error) onError(); }, [current]);
   if (!current || problem) return <span className="link-note">{problem || "The video can't load right now. Reload the page to try again."}</span>;
-  if (av1) return <Suspense fallback={<span className="link-note">Loading video…</span>}><Av1Video link={backup} title={title} onProblem={setProblem} /></Suspense>;
+  if (av1) return <Suspense fallback={<span className="link-note">Loading video…</span>}><Av1Video links={sources} title={title} onProblem={setProblem} /></Suspense>;
   return (
     <video
       key={current}
@@ -288,6 +296,7 @@ function NoteVideo({ src, backup, title }) {
       src={`${current}#t=0.001`}   // iPhones show a blank box without a start time
       aria-label={`Video: ${title}`}
       controls
+      muted
       playsInline
       preload="metadata"
       onPointerDown={(e) => e.stopPropagation()}

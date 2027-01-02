@@ -4,7 +4,7 @@
 */
 import {
   ArrowRight, ArrowUpRight, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX,
-  Copy, Delete, Image, Info, Lock, LockOpen, Maximize2, Menu, Minimize2, Pause, Play, Plus, Search, Share2, Trash2, Type, Upload, X,
+  Copy, Delete, Image, Info, Lock, LockOpen, Maximize2, Menu, Minimize2, Pause, Play, Plus, Search, Share2, Trash2, Type, Upload, Volume2, VolumeX, X,
 } from "lucide-react";
 
 const ICONS = {
@@ -34,6 +34,8 @@ const ICONS = {
   trash: Trash2,
   type: Type,
   upload: Upload,
+  "volume-2": Volume2,
+  "volume-x": VolumeX,
   x: X,
 };
 

@@ -1,42 +1,55 @@
 /*
   Plays an AV1 video on devices that can't (most iPhones): the picture is
-  decoded by the page (public/av1/worker.js) and drawn on a canvas. The sound
-  is played by the device itself, and the picture follows it.
+  decoded by the page (public/av1/worker.js) and drawn on a canvas.
+  It starts as soon as the first part has arrived (src/lib/videoFile.js), muted.
+  With the sound on, the device plays the sound and the picture follows it.
   The file is only read: nothing is converted or saved.
 */
-import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, EncodedPacketSink, Input, Mp4OutputFormat, Output, UrlSource } from "mediabunny";
+import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, CustomSource, EncodedPacketSink, Input, Mp4OutputFormat, Output } from "mediabunny";
 
 const AHEAD = 10;            // pictures decoded before they're needed
-const TOO_LATE = 0.4;        // seconds behind the sound before it waits
+const TOO_LATE = 0.4;        // seconds behind before it waits
+const BUFFER = 2;            // seconds to have downloaded before (re)starting…
+const FAST_BUFFER = 0.3;     // …or this, when it downloads faster than it plays
+
+// A moment of silence: played in the tap, so the phone allows the real sound later
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 export class Av1Player {
   // onChange is called when something to show changes (see `state`)
   constructor(canvas, onChange = () => {}) {
     this.canvas = canvas;
     this.onChange = onChange;
-    this.state = { ready: false, playing: false, waiting: false, time: 0, duration: 0, error: "" };
+    this.state = { ready: false, playing: false, waiting: false, time: 0, duration: 0, error: "", muted: true, hasSound: false, soundLoading: false };
     this.stats = { decoded: 0, drawn: 0, late: 0, ms: 0, slowest: 0, waits: 0, fast: false };
     this.frames = [];        // decoded, not drawn yet
     this.asked = 0;          // sent to the decoder, not back yet
     this.run = 0;            // goes up with every jump: older pictures are ignored
-    this.clock = { at: 0, since: 0 };   // used when there's no sound
+    this.clock = { at: 0, since: 0 };
+    this.master = null;      // the sound, while the picture follows it
   }
 
   set(change) { if (this.closed) return; Object.assign(this.state, change); this.onChange(this.state); }
 
-  async open(source) {
+  // file: an opened VideoFile
+  async open(file) {
     try {
-      this.input = new Input({ source: source instanceof Blob ? new BlobSource(source) : new UrlSource(source), formats: ALL_FORMATS });
+      this.file = file;
+      this.input = new Input({ source: new CustomSource({ getSize: () => file.size, read: (start, end) => file.read(start, end), handleUnhandledError: () => {} }), formats: ALL_FORMATS });
       const track = await this.input.getPrimaryVideoTrack();
       if (track?.codec !== "av1") throw new Error(`This isn't an AV1 video (${track?.codec || "no picture"}).`);
       // "av01.0.04M.08": the decoder here only knows profile 0 with 8-bit colour
       const [, profile, , bits] = ((await track.getCodecParameterString()) || "").split(".");
       if (Number(profile) || (bits && bits !== "08")) throw new Error("This device can't play this kind of video (AV1 with 10-bit colour).");
-      this.info = { width: track.displayWidth, height: track.displayHeight, fps: (await track.computePacketStats(100)).averagePacketRate };
+      this.info = { width: track.displayWidth, height: track.displayHeight };
       const { matrix, fullRange } = await track.getColorSpace();
       this.painter = new Painter(this.canvas, matrix, fullRange);
       this.packets = new EncodedPacketSink(track);
-      await this.openSound();
+      const hasSound = !!(await this.input.getPrimaryAudioTrack());
+      // MP4s that come in pieces don't say how long they are (or get it wrong):
+      // 0 means not known yet, until the whole file is here
+      const duration = (!file.inPieces() && (await this.input.getDurationFromMetadata())) || 0;
+      if (this.closed) return;
       await new Promise((done, fail) => {
         this.worker = new Worker(`/av1/worker.js?${track.codedWidth}x${track.codedHeight}`);
         this.worker.onerror = () => fail(new Error("The AV1 decoder couldn't start."));
@@ -46,82 +59,142 @@ export class Av1Player {
           else if (!this.closed) this.onFrame(data);
         };
       });
-      this.set({ ready: true, duration: await this.input.computeDuration() });
-      await this.jump(0);
-      if (this.closed) return this.close();   // closed while it was opening
+      if (this.closed) return;
+      if (hasSound) this.openSound();
+      this.set({ ready: true, duration, hasSound });
       const tick = () => { this.tick(); this.raf = requestAnimationFrame(tick); };
       tick();
+      await this.jump(0);
+      if (!duration) {
+        await file.whenComplete();
+        this.set({ duration: await this.input.computeDuration() });
+      }
     } catch (err) {
+      if (this.closed) return;
       console.error(err);
       this.set({ error: err.message || "This video can't be opened." });
     }
   }
 
-  // The sound alone, taken out of the file unchanged, in memory
+  // The sound alone, taken out of the file unchanged, in memory, once it's all here
   async openSound() {
-    if (!(await this.input.getPrimaryAudioTrack())) return;
-    const target = new BufferTarget();
-    const conversion = await Conversion.init({
-      input: this.input, output: new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target }),
-      video: { discard: true }, showWarnings: false,
-    });
-    if (!conversion.isValid) return;
-    await conversion.execute();
-    this.soundUrl = URL.createObjectURL(new Blob([target.buffer], { type: "audio/mp4" }));
-    const sound = new Audio(this.soundUrl);
-    sound.preload = "auto";
-    sound.onerror = () => { this.sound = null; };   // then it plays silently
-    this.sound = sound;
+    this.sound = new Audio();
+    try {
+      await this.file.whenComplete();
+      if (this.closed) return;
+      const input = new Input({ source: new BlobSource(new Blob([this.file.bytes])), formats: ALL_FORMATS });
+      const target = new BufferTarget();
+      const conversion = await Conversion.init({
+        input, output: new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target }),
+        video: { discard: true }, showWarnings: false,
+      });
+      if (!conversion.isValid) throw new Error("Unknown kind of sound");
+      await conversion.execute();
+      input.dispose?.();
+      if (this.closed) return;
+      this.soundUrl = URL.createObjectURL(new Blob([target.buffer], { type: "audio/mp4" }));
+      this.sound.pause();
+      this.sound.src = this.soundUrl;
+      this.sound.preload = "auto";
+      this.soundReady = true;
+      this.set({ soundLoading: false });
+      if (this.state.playing && !this.state.waiting) this.startSound();
+    } catch (err) {
+      console.warn("No sound:", err);
+      this.set({ hasSound: false, soundLoading: false, muted: true });
+    }
   }
 
   get now() {
-    if (this.sound) return this.sound.currentTime;
+    if (this.master) return this.master.currentTime;
     return this.clock.since ? this.clock.at + (performance.now() - this.clock.since) / 1000 : this.clock.at;
   }
 
   // Call this from a tap: phones only allow sound then
+  setMuted(muted) {
+    this.set({ muted, soundLoading: !muted && !this.soundReady });
+    if (muted) return this.stopSound();
+    if (this.soundReady) { if (this.state.playing && !this.state.waiting) this.startSound(); }
+    else { this.sound.src = SILENCE; this.sound.play().catch(() => {}); }
+  }
+  async startSound() {
+    if (this.state.muted || !this.soundReady || this.master) return;
+    const { sound } = this, turn = (this.soundTurn = (this.soundTurn || 0) + 1);
+    if (this.now >= (sound.duration || Infinity)) return;    // it ends before the picture
+    sound.currentTime = this.now;
+    try { await sound.play(); } catch (err) {
+      if (err.name !== "AbortError" && turn === this.soundTurn) this.set({ muted: true });
+      return;
+    }
+    if (turn !== this.soundTurn) return;
+    if (Math.abs(sound.currentTime - this.now) > 0.15) sound.currentTime = this.now;
+    this.master = sound;
+  }
+  stopSound() {
+    const at = this.now;
+    this.soundTurn = (this.soundTurn || 0) + 1;
+    if (this.master) { this.master = null; this.clock = { at, since: this.clock.since && performance.now() }; }
+    if (this.soundReady) this.sound.pause();
+  }
+
   play() {
     if (!this.state.ready || this.state.playing) return;
-    if (this.sound?.ended || this.state.time >= this.state.duration - 0.05) this.jump(0);
-    this.set({ playing: true });
-    this.runClock(true);
+    if (this.finished) this.jump(0);
+    this.set({ playing: true, waiting: !this.enough() });
+    if (!this.state.waiting) this.runClock(true);
   }
   pause() { this.runClock(false); this.set({ playing: false, waiting: false }); }
   runClock(on) {
-    if (this.sound) return on ? this.sound.play().catch((err) => { if (err.name !== "AbortError") this.pause(); }) : this.sound.pause();
+    if (!on) this.stopSound();
     this.clock = { at: this.now, since: on ? performance.now() : 0 };
+    if (on) this.startSound();
+  }
+  // Enough to play on without stopping again right away?
+  enough() {
+    if (this.ended && !this.asked) return true;
+    const { file } = this, { duration } = this.state;
+    const rate = duration ? file.size / duration : Math.min(200_000, file.size / 2);   // bytes a second; a guess if not known
+    const seconds = file.speed > rate * 1.25 ? FAST_BUFFER : BUFFER;
+    return this.frames.length >= AHEAD / 2 && (file.complete || file.ahead >= Math.min(rate * seconds, file.size - file.readAt));
   }
 
   async jump(time) {
     const run = ++this.run;
+    this.stopSound();
     this.frames = [];
     this.asked = 0;
     this.from = time;        // pictures before this are only decoded, not shown
     this.fresh = true;       // draw the first one even when paused
     this.ended = false;
+    this.finished = false;
     this.next = null;
-    if (this.sound) this.sound.currentTime = time;
-    else this.clock = { at: time, since: this.clock.since && performance.now() };
-    this.set({ time });
-    const key = (await this.packets.getKeyPacket(time)) || (await this.packets.getFirstPacket());
-    if (run !== this.run) return;
-    this.next = key;
-    this.feed();
+    this.clock = { at: time, since: 0 };
+    this.set({ time, waiting: this.state.playing });
+    try {
+      const key = (await this.packets.getKeyPacket(time)) || (await this.packets.getFirstPacket());
+      if (run !== this.run) return;
+      this.next = key;
+      this.feed();
+    } catch (err) { this.onLoadError(err); }
   }
+  onLoadError(err) { if (!this.closed) this.set({ error: err.message }); }
 
   // Keeps the decoder a few pictures ahead
   async feed() {
-    if (this.feeding) return;
-    this.feeding = true;
-    while (this.next && this.frames.length + this.asked < AHEAD) {
-      const { run, next } = this;
-      const data = next.data.slice().buffer;
-      this.asked++;
-      this.worker.postMessage({ run, time: next.timestamp, data }, [data]);
-      const after = await this.packets.getNextPacket(next);
-      if (run === this.run) { this.next = after; this.ended = !after; }
-    }
-    this.feeding = false;
+    const { run } = this;
+    if (this.feeding === run) return;
+    this.feeding = run;
+    try {
+      while (run === this.run && this.next && this.frames.length + this.asked < AHEAD) {
+        const { next } = this;
+        const data = next.data.slice().buffer;
+        this.asked++;
+        this.worker.postMessage({ run, time: next.timestamp, data }, [data]);
+        const after = await this.packets.getNextPacket(next);
+        if (run === this.run) { this.next = after; this.ended = !after; }
+      }
+    } catch (err) { if (run === this.run) this.onLoadError(err); }
+    if (this.feeding === run) this.feeding = null;
   }
 
   onFrame({ run, time, ms, picture }) {
@@ -135,14 +208,11 @@ export class Av1Player {
   }
 
   tick() {
+    if (this.master?.ended) this.stopSound();             // the picture goes on by itself
     const { playing, waiting, duration } = this.state;
     const now = this.now;
-    if (waiting) {
-      if (this.frames.length >= AHEAD / 2 || (this.ended && !this.asked)) { this.set({ waiting: false }); this.runClock(true); }
-      return;
-    }
     let show = null;
-    while (this.frames.length && (this.fresh || this.frames[0].time <= now + 0.005)) {
+    while (this.frames.length && (this.fresh || (!waiting && this.frames[0].time <= now + 0.005))) {
       if (show) this.stats.late++;
       show = this.frames.shift();
       if (this.fresh) { this.fresh = false; break; }
@@ -153,10 +223,15 @@ export class Av1Player {
       this.last = show.time;
       this.feed();
     }
+    if (waiting) {
+      if (!this.fresh && this.enough()) { this.set({ waiting: false }); this.runClock(true); }
+      return;
+    }
     if (!playing) return;
-    if (!this.fresh && !this.sound?.seeking && (now >= duration - 0.02 || this.sound?.ended)) { this.pause(); return this.set({ time: duration }); }
-    if (!this.frames.length && this.asked && (this.fresh || now - this.last > TOO_LATE)) {
-      if (!this.fresh) this.stats.waits++;   // after a jump, a short wait is normal
+    const over = duration ? now >= duration - 0.02 : this.ended && !this.asked && !this.frames.length;
+    if (!this.fresh && over) { this.pause(); this.finished = true; return this.set({ time: duration || now }); }
+    if (!this.frames.length && !(this.ended && !this.asked) && now - this.last > TOO_LATE) {
+      this.stats.waits++;
       this.runClock(false);
       return this.set({ waiting: true });
     }
