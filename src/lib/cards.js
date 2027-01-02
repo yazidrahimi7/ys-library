@@ -66,6 +66,40 @@ export function matches(card, query) {
   return words.every((w) => text.includes(w));
 }
 
+// Search results, best match first: the name counts most, then categories and
+// tags, the address, and last the description. Equal ones keep the usual order.
+export function searchCards(cards, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const whole = words.join(" ");
+  const startsWord = (text, word) => text.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(word));
+  const score = (card) => {
+    const title = displayTitle(card.title).toLowerCase();
+    const labels = [...card.types, ...(card.tags || [])].join(" ").toLowerCase();
+    let total = title === whole ? 1000 : title.startsWith(whole) ? 200 : 0;
+    for (const word of words) {
+      if (startsWord(title, word)) total += 50;
+      else if (title.includes(word)) total += 30;
+      if (startsWord(labels, word)) total += 20;
+      if (domainOf(card.url).includes(word)) total += 10;
+      if (card.description.toLowerCase().includes(word)) total += 5;
+    }
+    return total;
+  };
+  return sortCards(cards.filter((c) => matches(c, query)))
+    .map((card) => ({ card, score: score(card) }))
+    .sort((a, b) => b.score - a.score)
+    .map((r) => r.card);
+}
+
+// The newest website cards, for "New" on the All page
+export function newCards(cards, count, days) {
+  const since = Date.now() - days * 24 * 60 * 60 * 1000;
+  return cards
+    .filter((c) => c.createdAt > since && c.url && c.categories.length && !isFeatured(c))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, count);
+}
+
 // "https://www.example.com/page" → "example.com"
 export function domainOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }

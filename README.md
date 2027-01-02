@@ -227,6 +227,9 @@ The **Submit** buttons open a form. Each submission becomes a new row in Notion 
 `Published` **unchecked**. To approve one, tick `Published` — it appears on the site
 within a minute. To reject it, delete the row.
 
+An image uploaded with a submission is the row's page cover in Notion. It stays private there
+until you tick `Published`; then it's copied to the public assets repo the first time the card is shown.
+
 Built-in protection against junk:
 - Links must start with `http://` or `https://`, and fields have length limits.
 - The category must be one of the existing `type` tags (visitors can't create new tags).
@@ -267,5 +270,4 @@ Changed the secret later? Update it in Vercel → Settings → Environment Varia
 
 ## Ideas for later
 
-- Image upload in the Submit form.
 - Rate limiting for submissions if spam becomes a problem.

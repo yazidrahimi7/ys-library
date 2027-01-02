@@ -71,7 +71,7 @@ export default function PasswordDialog({ request, onConfirm, onClose }) {
           </div>
           <p className="dialog-note">{text.note}</p>
         </div>
-        <div className="dialog-body" style={{ paddingBottom: 14 }}>
+        <div className="dialog-body">
           <FormField label="Password" hint="Your upload password. Asked once; this browser remembers it" error={error || undefined}>
             <input ref={input} type="password" autoComplete="current-password" />
           </FormField>

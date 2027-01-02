@@ -17,9 +17,16 @@ import { useToast } from "./Toast.jsx";
 import Icon from "./Icon.jsx";
 import { FormField } from "@/components/arc/form-field/form-field";
 
+// Each message belongs to a field ({ url: "…" }) or to the whole form ({ form: "…" })
+class FieldError extends Error {
+  constructor(field, message) { super(message); this.field = field; }
+}
+// Opening a form shouldn't pop up the phone keyboard over it
+const hasMouse = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 const TEXT = {
-  website: { title: "Submit a website", send: "Submit", busy: "Sending…", done: "Thanks! Your suggestion was sent for review." },
-  upload: { title: "Upload a screenshot", send: "Upload", busy: "Uploading…", done: "Uploaded to the gallery" },
+  website: { title: "New submission", send: "Submit", busy: "Sending…", done: "Thanks! Your suggestion was sent for review." },
+  upload: { title: "New screenshot", send: "Upload", busy: "Uploading…", done: "Uploaded to the gallery" },
   archive: { send: "Save", busy: "Saving…" },   // its title and message name the open tab
 };
 
@@ -27,10 +34,15 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
   const ref = useRef(null);
   const form = useRef(null);
   const titleRef = useRef(null);
+  const fileInput = useRef(null);                   // website mode: the hidden file picker
   const toast = useToast();
-  const [message, setMessage] = useState({ text: "", error: false });
+  const [errors, setErrors] = useState({});
+  const [failed, setFailed] = useState(0);          // counts failed sends, to move the focus
+  const [types, setTypes] = useState([]);           // website mode: the chosen categories
+  const [picking, setPicking] = useState(false);    // the category list is open
+  const draft = useRef(false);                      // closed half-filled: keep it for next time
   const [busy, setBusy] = useState(false);
-  const [picked, setPicked] = useState(null);       // { file, url } in upload mode
+  const [picked, setPicked] = useState(null);       // the chosen image: { file, url }
   const [tags, setTags] = useState([]);
   const [askPassword, setAskPassword] = useState(!savedPassword());
   const [quota, setQuota] = useState(null);
@@ -41,17 +53,23 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
   // Fresh form each time it opens
   useEffect(() => {
     if (!open) return;
+    setErrors({});
+    // Closed by accident (Esc, a tap outside)? Then it's still there.
+    if (mode === "website" && draft.current) {
+      titleRef.current?.focus();
+      return;
+    }
+    draft.current = false;
     form.current.reset();
-    setMessage({ text: "", error: false });
+    setPicking(false);
     setPicked(null);
     setTags([]);
     setLink("");
     setAskPassword(!savedPassword());
     if (mode === "website") {
-      if (activeCategory && !isGallery(activeCategory) && !isLocked(activeCategory)) {
-        for (const box of form.current.querySelectorAll('[name="types"]')) box.checked = box.value === activeCategory.name;
-      }
-      form.current.url.focus();
+      // Start with the category you're looking at
+      setTypes(pickable.includes(activeCategory) ? [activeCategory.name] : []);
+      (hasMouse() ? form.current.url : titleRef.current).focus();
       loadQuota().then(setQuota);
     } else {
       // The title, not the ✕ (focus ring) or an input (phone keyboard)
@@ -83,7 +101,12 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
   }, [link, open, mode]);
   const duplicate = mode === "website" && (check?.status === "published" || check?.status === "pending");
 
-  const noLink = !link.trim();   // then it's a note: a title and description instead
+  // After a failed send, go to the first field that needs fixing
+  useEffect(() => {
+    if (failed) form.current.querySelector('[aria-invalid="true"]')?.focus();
+  }, [failed]);
+  const clearError = (name) => setErrors((all) => (all[name] || all.form ? { ...all, [name]: undefined, form: undefined } : all));
+  const cancel = () => { draft.current = false; onClose(); };
 
   const images = mode === "archive" && archiveTab.images;
   const t = mode === "archive"
@@ -92,17 +115,28 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (duplicate) return;   // the message is already under the link
+    if (busy) return;
+    if (duplicate) return setFailed((n) => n + 1);   // the message is already under the link
     const data = Object.fromEntries(new FormData(form.current));
+    if (mode === "website") {
+      data.types = types;
+      const problems = checkWebsite(data);
+      if (Object.keys(problems).length) {
+        if (problems.types) setPicking(true);
+        setErrors(problems);
+        return setFailed((n) => n + 1);
+      }
+    }
     setBusy(true);
-    setMessage({ text: "", error: false });
+    setErrors({});
     try {
       if (mode === "archive") {
         const title = (data.archiveTitle || "").trim();
         const url = normalizeUrl(data.archiveUrl);
         const description = (data.archiveDescription || "").trim();
-        if (archiveTab.notes && !title) throw new Error("Add a name.");
-        if (!images && !title && !url) throw new Error("Add a title or a link.");
+        if (archiveTab.notes && !title) throw new FieldError("archiveTitle", "Add a name.");
+        if (images && !picked) throw new FieldError("image", "Choose an image.");
+        if (!images && !title && !url) throw new FieldError("archiveTitle", "Add a title or a link.");
         const tab = archiveTab === activeCategory.tabs[0] ? "" : archiveTab.name;
         try {
           onArchived(await (images
@@ -115,12 +149,14 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
       } else if (mode === "upload") {
         onUploaded(await uploadImage(picked?.file, data.password || savedPassword(), tagsFrom(data.tags || ""), () => setAskPassword(true)));
       } else {
-        await submitWebsite({ ...data, types: new FormData(form.current).getAll("types") });
+        await submitWebsite(data, picked?.file);
       }
+      draft.current = false;
       onClose();
       toast(t.done);
     } catch (err) {
-      setMessage({ text: err.message || "Something went wrong. Please try again.", error: true });
+      setErrors({ [err.field || "form"]: err.message || "Something went wrong. Please try again." });
+      if (err.field) setFailed((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -128,128 +164,201 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
 
   return (
     <dialog className="dialog" ref={ref} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
-      <form ref={form} data-grow noValidate onSubmit={onSubmit}>
-        <div className="dialog-header">
-          <div className="dialog-head">
-            <h3 tabIndex={-1} ref={titleRef}>{t.title}</h3>
-            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
+      <form
+        ref={form}
+        data-grow
+        noValidate
+        onSubmit={onSubmit}
+        onInput={(e) => { draft.current = mode === "website"; clearError(e.target.name || "image"); }}
+      >
+        <div className="sheet-head">
+          <button type="button" className="sheet-cancel" onClick={cancel}>Cancel</button>
+          <h3 tabIndex={-1} ref={titleRef}>{t.title}</h3>
+          <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy} aria-label={busy ? t.busy : undefined}>
+            {busy ? <span className="spinner" aria-hidden="true" /> : t.send}
+          </button>
+        </div>
+
+        <div className="dialog-body sheet-body">
+          <p className="form-message" role="alert">{errors.form}</p>
+
+          {(mode === "upload" || images) && (
+            <FormField label="Image" error={errors.image}>
+              {(control) => (
+                <label className="image-pick" htmlFor={control.id}>
+                  <input
+                    {...control}
+                    type="file"
+                    accept={images ? IMAGE_TYPES : "image/*"}
+                    onClick={() => onPicking(true)}
+                    onChange={(e) => {
+                      onPicking(false);
+                      const file = e.target.files[0];
+                      setPicked(file ? { file, url: URL.createObjectURL(file) } : null);
+                    }}
+                  />
+                  {picked ? (
+                    <img src={picked.url} alt="" />
+                  ) : (
+                    <span className="image-pick-hint"><Icon name="image" /> Tap to choose {images ? "an image" : "a screenshot"}</span>
+                  )}
+                </label>
+              )}
+            </FormField>
+          )}
+
+          <div className="rows">
+            {mode === "upload" && (
+              <>
+                <FormField className="row" label="Tags" hint="Separate tags with commas">
+                  <input
+                    type="text"
+                    name="tags"
+                    placeholder="Optional"
+                    autoComplete="off"
+                    onChange={(e) => setTags(tagsFrom(e.target.value))}
+                  />
+                </FormField>
+                {tags.length > 0 && <div className="tag-list" aria-live="polite">{tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>}
+                {/* Only asked once; the browser remembers it afterwards */}
+                {askPassword && (
+                  <FormField className="row" label="Password" error={errors.password} hint="Asked once; this browser remembers it">
+                    <input type="password" name="password" autoComplete="current-password" aria-required="true" />
+                  </FormField>
+                )}
+              </>
+            )}
+
+            {/* Both optional, with no markers or hints (as asked) */}
+            {mode === "archive" && (
+              <FormField className="row" label={archiveTab.notes ? "Name" : "Title"} error={errors.archiveTitle}>
+                <input name="archiveTitle" type="text" maxLength={200} autoComplete="off" />
+              </FormField>
+            )}
+            {mode === "archive" && archiveTab.notes && (
+              <FormField className="row" label="Description">
+                <textarea name="archiveDescription" rows={4} maxLength={2000} />
+              </FormField>
+            )}
+            {mode === "archive" && !archiveTab.notes && !images && (
+              <FormField className="row" label="URL">
+                <input name="archiveUrl" type="url" inputMode="url" maxLength={1000} autoComplete="off" />
+              </FormField>
+            )}
+
+            {mode === "website" && (
+              <>
+                <FormField
+                  className="row"
+                  label="Link"
+                  error={errors.url || (duplicate ? check.message : undefined)}
+                  success={check?.status === "new" && !check.sameSite ? "Not in the library yet" : undefined}
+                  hint={checkHint(check)}
+                >
+                  <input
+                    name="url" type="url" inputMode="url" placeholder="Optional" maxLength={500}
+                    autoComplete="off" autoCapitalize="none" spellCheck={false}
+                    onChange={(e) => setLink(e.target.value)}
+                    onBlur={(e) => { const url = e.target.value.trim(); if (url && !looksLikeLink(url)) setErrors((all) => ({ ...all, url: BAD_LINK })); }}
+                  />
+                </FormField>
+                <FormField className="row" label="Title" error={errors.title}>
+                  <input name="title" type="text" maxLength={100} autoComplete="off" aria-required="true" />
+                </FormField>
+                {/* The counter appears near the limit (styles.css) */}
+                <FormField className="row" label="Description" error={errors.description} maxLength={MAX_DESCRIPTION}>
+                  <textarea name="description" rows={2} aria-required="true" />
+                </FormField>
+                <FormField className="row row-types" label="Categories" error={errors.types}>
+                  {(control) => (
+                    <>
+                      <button
+                        id={control.id}
+                        type="button"
+                        className="row-button"
+                        aria-label={`Categories: ${types.join(", ") || "none chosen"}`}
+                        aria-describedby={control["aria-describedby"]}
+                        aria-invalid={control["aria-invalid"]}
+                        aria-expanded={picking}
+                        aria-controls="submit-types"
+                        onClick={() => setPicking(!picking)}
+                      >
+                        <span>{types.join(", ") || "Choose"}</span>
+                        <Icon name="chevron-down" />
+                      </button>
+                      <div className="picks" id="submit-types" role="group" aria-label="Categories" hidden={!picking}>
+                        {pickable.map(({ id, name }) => (
+                          <label className="pick" key={id}>
+                            {/* "switch" makes iPhones tick when it's tapped */}
+                            <input
+                              type="checkbox" switch="" name="types" value={name}
+                              checked={types.includes(name)}
+                              onChange={(e) => {
+                                const on = e.target.checked;
+                                setTypes((all) => pickable.map((cat) => cat.name).filter((n) => (n === name ? on : all.includes(n))));
+                              }}
+                            />
+                            <Icon name="check" />
+                            {name}
+                          </label>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </FormField>
+                {/* The quota note shows only when screenshots are running low */}
+                <FormField className="row" label="Image" error={errors.thumbnail} hint={link.trim() && !picked ? (quota?.low ? quotaText(quota) : "Leave empty for an automatic screenshot") : undefined}>
+                  {(control) => (
+                    <div className="row-image">
+                      {picked ? (
+                        <>
+                          <img src={picked.url} alt="" />
+                          <span>{picked.file.name}</span>
+                          <button
+                            type="button" className="icon-btn" aria-label="Remove image"
+                            onClick={() => { setPicked(null); fileInput.current.value = ""; clearError("thumbnail"); }}
+                          >
+                            <Icon name="x" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <input
+                            {...control} name="thumbnail" type="url" inputMode="url" placeholder={hasMouse() ? "Optional, paste a link" : "Optional"} maxLength={500}
+                            autoComplete="off" autoCapitalize="none" spellCheck={false}
+                          />
+                          <button type="button" className="row-upload" onClick={() => fileInput.current.click()}>
+                            <Icon name="upload" /> Upload
+                          </button>
+                        </>
+                      )}
+                      <input
+                        ref={fileInput} type="file" accept="image/*" hidden
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (!file) return;          // closed without choosing
+                          setPicked({ file, url: URL.createObjectURL(file) });
+                          draft.current = true;
+                          clearError("thumbnail");
+                        }}
+                      />
+                    </div>
+                  )}
+                </FormField>
+              </>
+            )}
           </div>
+
+          {mode === "website" && (
+            /* Spam trap: hidden from people, bots tend to fill it in */
+            <label className="trap" aria-hidden="true">
+              Company <input name="company" type="text" tabIndex={-1} autoComplete="off" />
+            </label>
+          )}
+
           {mode === "website" && <p className="dialog-note">Submissions are reviewed before they appear on the site.</p>}
           {mode === "upload" && <p className="dialog-note">Images are shrunk before uploading and appear in the gallery right away.</p>}
           {images && <p className="dialog-note">The image is saved exactly as it is, up to {MAX_IMAGE_MB} MB.</p>}
-        </div>
-
-        <div className="dialog-body">
-          {(mode === "upload" || images) && (
-              <FormField label="Image" required>
-                {(control) => (
-                  <label className="image-pick" htmlFor={control.id}>
-                    <input
-                      {...control}
-                      type="file"
-                      accept={images ? IMAGE_TYPES : "image/*"}
-                      onClick={() => onPicking(true)}
-                      onChange={(e) => {
-                        onPicking(false);
-                        const file = e.target.files[0];
-                        setPicked(file ? { file, url: URL.createObjectURL(file) } : null);
-                      }}
-                    />
-                    {picked ? (
-                      <img src={picked.url} alt="" />
-                    ) : (
-                      <span className="image-pick-hint"><Icon name="image" /> Tap to choose {images ? "an image" : "a screenshot"}</span>
-                    )}
-                  </label>
-                )}
-              </FormField>
-          )}
-          {mode === "upload" && (
-            <>
-              <FormField label="Tags" optional hint="Separate tags with commas">
-                <input
-                  type="text"
-                  name="tags"
-                  placeholder="e.g. onboarding, fintech, dark mode"
-                  autoComplete="off"
-                  onChange={(e) => setTags(tagsFrom(e.target.value))}
-                />
-              </FormField>
-              <div className="tag-list" aria-live="polite">{tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
-              {/* Only asked once; the browser remembers it afterwards */}
-              {askPassword && (
-                <FormField label="Password" required hint="Asked once; this browser remembers it">
-                  <input type="password" name="password" autoComplete="current-password" />
-                </FormField>
-              )}
-            </>
-          )}
-
-          {/* Both optional, with no markers or hints (as asked) */}
-          {mode === "archive" && archiveTab.notes && (
-            <>
-              <FormField label="Name">
-                <input name="archiveTitle" type="text" maxLength={200} autoComplete="off" />
-              </FormField>
-              <FormField label="Description">
-                <textarea name="archiveDescription" rows={4} maxLength={2000} />
-              </FormField>
-            </>
-          )}
-          {mode === "archive" && !archiveTab.notes && (
-            <>
-              <FormField label="Title">
-                <input name="archiveTitle" type="text" maxLength={200} autoComplete="off" />
-              </FormField>
-              {!images && (
-                <FormField label="URL">
-                  <input name="archiveUrl" type="url" inputMode="url" maxLength={1000} autoComplete="off" />
-                </FormField>
-              )}
-            </>
-          )}
-
-          {mode === "website" && (
-            <>
-              <FormField label="Website URL" optional error={duplicate ? check.message : undefined} hint={checkHint(check) || (noLink ? "No link? Add a title and description instead" : undefined)}>
-                <input name="url" type="url" placeholder="https://example.com" maxLength={500} onChange={(e) => setLink(e.target.value)} />
-              </FormField>
-              <FormField label="Title" required={noLink} optional={!noLink} hint={noLink ? undefined : "Leave empty to use the domain name"}>
-                <input name="title" type="text" maxLength={100} />
-              </FormField>
-              <FormField label="Description" required={noLink} optional={!noLink} maxLength={300}>
-                <textarea name="description" rows={2} placeholder="What makes it great?" />
-              </FormField>
-              <FormField label="Categories" required hint="Pick all that fit">
-                {(control) => (
-                  <div className="picks" id={control.id} role="group" aria-label="Categories" aria-describedby={control["aria-describedby"]}>
-                    {allCategories.filter((c) => !isGallery(c) && !isLocked(c)).map((c) => (
-                      <label className="pick" key={c.id}>
-                        {/* "switch" makes iPhones tick when it's tapped */}
-                        <input type="checkbox" switch="" name="types" value={c.name} />
-                        {c.name}
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </FormField>
-              {/* The quota note shows only when screenshots are running low */}
-              <FormField label="Thumbnail image link" optional hint={quota?.low ? quotaText(quota) : undefined}>
-                <input name="thumbnail" type="url" placeholder="https://example.com/image.png" maxLength={500} />
-              </FormField>
-              {/* Spam trap: hidden from people, bots tend to fill it in */}
-              <label className="trap" aria-hidden="true">
-                Company <input name="company" type="text" tabIndex={-1} autoComplete="off" />
-              </label>
-            </>
-          )}
-
-          <p className={"form-message" + (message.error ? " is-error" : "")} role="status">{message.text}</p>
-        </div>
-
-        <div className="dialog-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || duplicate}>{busy ? t.busy : t.send}</button>
         </div>
       </form>
     </dialog>
@@ -259,27 +368,48 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
 function checkHint(check) {
   if (check?.status === "checking") return "Checking if it's already here…";
   if (check?.status !== "new") return undefined;
-  if (!check.sameSite) return "Not in the library yet";
+  if (!check.sameSite) return undefined;   // shown in green instead
   return `This page is new, but ${check.sameSite} other page${check.sameSite === 1 ? "" : "s"} from this website ${check.sameSite === 1 ? "is" : "are"} already here`;
 }
 
-async function submitWebsite(data) {
+const pickable = allCategories.filter((cat) => !isGallery(cat) && !isLocked(cat));
+
+const MAX_DESCRIPTION = 300;
+const BAD_LINK = "That doesn't look like a link. Try something like example.com";
+const looksLikeLink = (text) => !/\s/.test(text.trim()) && /\.[^.]{2,}$/.test(domainOf(normalizeUrl(text)));
+
+// What still needs fixing, by field. Link and image are optional; without a
+// link it becomes a note (listed under "More").
+function checkWebsite(data) {
+  const problems = {};
+  if (data.url.trim() && !looksLikeLink(data.url)) problems.url = BAD_LINK;
+  if (!data.title.trim()) problems.title = "Add a title.";
+  if (!data.description.trim()) problems.description = "Add a short description.";
+  else if (data.description.length > MAX_DESCRIPTION) problems.description = `Keep it under ${MAX_DESCRIPTION} characters.`;
+  if (!data.types.length) problems.types = "Pick at least one category.";
+  if (data.thumbnail?.trim() && !looksLikeLink(data.thumbnail)) problems.thumbnail = BAD_LINK;
+  return problems;
+}
+
+async function submitWebsite(data, file) {
+  if (file) {
+    data.image = await shrinkImage(file).catch((err) => { throw new FieldError("thumbnail", err.message); });
+  }
   data.url = normalizeUrl(data.url);
-  if (data.thumbnail) data.thumbnail = normalizeUrl(data.thumbnail);
-  if (!data.url && !(data.title.trim() && data.description.trim())) throw new Error("Add a website link, or a title and a description.");
-  if (!data.types.length) throw new Error("Please pick at least one category.");
+  data.thumbnail = normalizeUrl(data.thumbnail);   // not there when a file was picked
   const res = await fetch("/api/submit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
   const reply = await res.json().catch(() => ({}));
+  if (res.status === 409) throw new FieldError("url", reply.error);   // already here
   if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
 }
 
 async function uploadImage(file, password, tags, onWrongPassword) {
-  if (!file) throw new Error("Please choose an image.");
-  if (!password) throw new Error("Please enter your password.");
+  if (!file) throw new FieldError("image", "Choose an image.");
+  if (!password) throw new FieldError("password", "Enter your password.");
   const image = await shrinkImage(file);
   const res = await fetch("/api/upload", {
     method: "POST",
@@ -290,7 +420,7 @@ async function uploadImage(file, password, tags, onWrongPassword) {
   if (res.status === 401) {
     savePassword("");          // forget a wrong password and ask again
     onWrongPassword();
-    throw new Error("That password isn't right.");
+    throw new FieldError("password", "That password isn't right.");
   }
   if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
   savePassword(password);

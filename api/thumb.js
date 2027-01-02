@@ -40,7 +40,7 @@ export default async function handler(req, res) {
 
     // Only published cards from our own database
     // (never private _archive rows: screenshots go in a public repo)
-    if (row.databaseId !== databaseId || !row.published || row.archived || !row.url) {
+    if (row.databaseId !== databaseId || !row.published || row.archived || !(row.url || row.oldScreenshotUrl)) {
       return fail(res, 404, "Not found");
     }
 

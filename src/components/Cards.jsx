@@ -10,8 +10,6 @@ import Icon from "./Icon.jsx";
 // its own libraries, which the rest of the site doesn't need)
 const ArchiveList = lazy(() => import("./ArchiveList.jsx"));
 
-// Show each card's Notion "description" under its title (hidden for now)
-const SHOW_DESCRIPTION = false;
 
 // A heading + optional "View all" link and note
 export function SectionHead({ title, viewAll, note }) {
@@ -63,14 +61,14 @@ export function Card({ item, list, onOpenImage }) {
           <Icon name={item.url ? "arrow-up-right" : "maximize-2"} />
         </span>
       </div>
-      {SHOW_DESCRIPTION && item.description && <p className="card-desc">{item.description}</p>}
+      {item.description && <p className="card-desc">{item.description}</p>}
     </article>
   );
 }
 
-export function CardGrid({ cards, onOpenImage }) {
+export function CardGrid({ cards, onOpenImage, oneRow = false }) {
   return (
-    <div className="grid">
+    <div className={"grid" + (oneRow ? " is-one-row" : "")}>
       {cards.map((c, i) => <Card key={`${c.id}-${i}`} item={c} list={cards} onOpenImage={onOpenImage} />)}
     </div>
   );

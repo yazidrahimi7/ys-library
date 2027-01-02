@@ -19,12 +19,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { createImageRow } from "../lib/notion.js";
 import { saveImageToGitHub } from "../lib/github.js";
+import { MAX_IMAGE_BYTES, readImage } from "../lib/images.js";
 
 // Must match the gallery category's `name` in js/config.js
 // and the "type" tag in Notion
 const GALLERY_TYPE = "Screenshots";
 
-const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 // Tags: at most this many, each at most this long (characters)
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 30;
@@ -63,20 +63,6 @@ export default async function handler(req, res) {
     console.error(err);
     res.status(502).json({ error: "Upload failed. Please try again." });
   }
-}
-
-// "data:image/jpeg;base64,..." → { bytes, contentType }, only for real image files
-function readImage(dataUrl) {
-  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
-  if (!match) return null;
-  const bytes = Buffer.from(match[2], "base64");
-  const type = match[1];
-  // Check the file really starts like that kind of image
-  const looksRight =
-    (type === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8) ||
-    (type === "image/png" && bytes.subarray(1, 4).toString() === "PNG") ||
-    (type === "image/webp" && bytes.subarray(8, 12).toString() === "WEBP");
-  return looksRight ? { bytes: new Uint8Array(bytes), contentType: type } : null;
 }
 
 // "Onboarding, fintech , #Dark,,onboarding" → ["Onboarding", "fintech", "Dark"]

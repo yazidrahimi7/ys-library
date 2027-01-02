@@ -23,9 +23,10 @@
 .control [role="combobox"][aria-invalid="true"] { border-color: var(--danger); }
 .chevron { position: absolute; top: 50%; right: var(--space-3); color: var(--text-muted); pointer-events: none; transform: translateY(-50%); }
 
-/* The footer always holds one line, so a message appearing never pushes the form down. Longer messages open on a spring. */
-.footer { display: flex; align-items: flex-start; gap: var(--space-3); padding-top: var(--space-2); font-size: var(--text-xs); line-height: var(--leading-body); }
-.messageSlot { flex: 1; min-width: 0; min-height: calc(var(--text-xs) * 1.4); }
+/* Library: an empty footer takes no room (uiarc reserves a line), so fields are evenly spaced. Messages open on a spring. */
+.footer { display: flex; align-items: flex-start; gap: var(--space-3); font-size: var(--text-xs); line-height: var(--leading-body); }
+.messageSlot { flex: 1; min-width: 0; }
+.footer:has(.message, .count) { padding-top: var(--space-2); }
 .messageStack { display: grid; }
 .message { display: flex; grid-area: 1 / 1; align-items: flex-start; gap: 6px; min-width: 0; margin: 0; color: var(--text-muted); }
 /* Centers the 14px icon on the first 1.4 line of xs text. */

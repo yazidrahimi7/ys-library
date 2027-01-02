@@ -5,11 +5,16 @@
   Adds a row to the Notion database with "Published" unchecked.
   It only shows on the site after you tick "Published" in Notion.
 
+  An uploaded image becomes the row's page cover, which is private. It's
+  only copied to the public assets repo once the row is published and its
+  card is shown (see api/thumb.js).
+
   Needs the same Environment Variables as api/cards.js, and the
   Notion integration must have the "Insert content" capability.
 */
 
 import { checkLink, duplicateMessage } from "../lib/duplicates.js";
+import { MAX_IMAGE_BYTES, readImage } from "../lib/images.js";
 import { ARCHIVE_TABS, createSubmission, fetchTypeNames } from "../lib/notion.js";
 
 // Tags visitors can't choose — only you set these in Notion (lowercase)
@@ -73,6 +78,9 @@ function clean(body) {
   if (url && !isWebLink(url)) return { error: "Please enter a valid website link (https://…)." };
   if (!url && !(title && description)) return { error: "Without a link, add a title and a description." };
   if (thumbnail && !isWebLink(thumbnail)) return { error: "The image link must start with https://" };
+  const image = body.image ? readImage(body.image) : null;
+  if (body.image && !image) return { error: "Please choose a JPG, PNG or WebP image." };
+  if (image?.bytes.length > MAX_IMAGE_BYTES) return { error: "That image is too large." };
   for (const [field, value] of Object.entries({ url, title, description, thumbnail })) {
     if (value.length > LIMITS[field]) return { error: `The ${field} is too long.` };
   }
@@ -82,7 +90,8 @@ function clean(body) {
     title: title || new URL(url).hostname.replace(/^www\./, ""),
     description,
     types,
-    thumbnail,
+    thumbnail: image ? "" : thumbnail,
+    image,
   };
 }
 

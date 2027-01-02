@@ -4,7 +4,7 @@
 */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import config, { allCategories, isGallery, isLocked } from "./config.js";
-import { cardsFor, displayTitle, hasTag, isFeatured, isNote, loadCards, matches, notesFor, savedPassword, sortCards } from "./lib/cards.js";
+import { cardsFor, displayTitle, hasTag, isFeatured, isNote, loadCards, matches, newCards, notesFor, savedPassword, searchCards, sortCards } from "./lib/cards.js";
 import { deleteFromArchive, rowsInTab } from "./lib/archive.js";
 import {
   PasswordError, rememberPicture, rememberRemoved, removeCard, restoreCard, restoreScreenshot,
@@ -27,6 +27,9 @@ const CardMenu = lazy(() => import("./components/CardMenu.jsx"));
 const PREVIEW_COUNT = 8;
 // Show the loading skeleton only if cards take longer than this (ms)
 const SKELETON_DELAY = 250;
+// A card counts as new for this many days ("New" on the All page)
+const NEW_DAYS = 30;
+const NEW_COUNT = 4;   // one row
 // How long _archive stays open while you choose a photo (ms)
 const PICKING_TIME = 3 * 60 * 1000;
 
@@ -262,7 +265,7 @@ export default function App() {
 
     // Search results
     if (query) {
-      const results = sortCards(cards.filter((c) => matches(c, query)));
+      const results = searchCards(cards, query);
       const sites = results.filter((c) => !isNote(c));
       const notes = results.filter(isNote);
       return (
@@ -278,11 +281,15 @@ export default function App() {
     // "All": Featured + a preview of every category + "More" list at the bottom
     if (activeId === "all") {
       const featured = sortCards(cards.filter((c) => isFeatured(c) && !isNote(c)));
+      const fresh = newCards(cards, NEW_COUNT, NEW_DAYS);
       const more = sortCards(cards.filter((c) => hasTag(c, config.moreTag)));
       return (
         <>
           {featured.length > 0 && (
             <section className="section"><SectionHead title="Featured" /><CardGrid cards={featured} onOpenImage={openImage} /></section>
+          )}
+          {fresh.length > 0 && (
+            <section className="section"><SectionHead title="New" /><CardGrid oneRow cards={fresh} onOpenImage={openImage} /></section>
           )}
           {allCategories.map((cat) => {
             if (isGallery(cat) || isLocked(cat)) return null;   // own page only

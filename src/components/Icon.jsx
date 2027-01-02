@@ -3,14 +3,15 @@
   Only the icons below are bundled; add one here to use it.
 */
 import {
-  ArrowRight, ArrowUpRight, Camera, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX,
-  Copy, Delete, Image, Info, Lock, LockOpen, Maximize2, Menu, Plus, Search, Share2, Trash2, Type, X,
+  ArrowRight, ArrowUpRight, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX,
+  Copy, Delete, Image, Info, Lock, LockOpen, Maximize2, Menu, Plus, Search, Share2, Trash2, Type, Upload, X,
 } from "lucide-react";
 
 const ICONS = {
   "arrow-right": ArrowRight,
   "arrow-up-right": ArrowUpRight,
   camera: Camera,
+  check: Check,
   "chevron-down": ChevronDown,
   "chevron-left": ChevronLeft,
   "chevron-right": ChevronRight,
@@ -29,6 +30,7 @@ const ICONS = {
   share: Share2,
   trash: Trash2,
   type: Type,
+  upload: Upload,
   x: X,
 };
 
