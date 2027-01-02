@@ -311,13 +311,11 @@ export default function App() {
           {allCategories.map((cat) => {
             if (isGallery(cat) || isLocked(cat)) return null;   // own page only
             const list = cardsFor(cards, cat.id);
-            const notes = notesFor(cards, cat.id);
-            if (!list.length && !notes.length) return null;
+            if (!list.length) return null;   // its notes ("More") are on its own page
             return (
               <section className="section" key={cat.id}>
                 <SectionHead title={cat.name} viewAll={list.length > PREVIEW_COUNT ? cat.id : null} />
-                {list.length > 0 && <CardGrid cards={list.slice(0, PREVIEW_COUNT)} onOpenImage={openImage} />}
-                <MoreList items={notes} />
+                <CardGrid cards={list.slice(0, PREVIEW_COUNT)} onOpenImage={openImage} />
               </section>
             );
           })}
