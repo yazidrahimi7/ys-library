@@ -124,22 +124,34 @@ export class VideoFile {
     });
   }
 
-  // Is this an MP4 split into pieces ("mvex" inside "moov")? Ask once its start was read.
-  inPieces() {
-    const name = (at) => String.fromCharCode(...this.bytes.subarray(at, at + 4));
+  // Where the MP4's description ("moov") is: [from, to]. Ask once the player has read it.
+  get moov() {
     const view = new DataView(this.bytes.buffer);
     for (let at = 0; this.partAt(at)?.[1] >= at + 16; ) {
       let size = view.getUint32(at);
       if (size === 1) size = Number(view.getBigUint64(at + 8));
-      if (size < 8) return false;
-      if (name(at + 4) === "moov") {
-        for (let part = at + 8; part < at + size - 8; part += Math.max(8, view.getUint32(part))) if (name(part + 4) === "mvex") return true;
-        return false;
-      }
+      if (size < 8) return null;
+      if (view.getUint32(at + 4) === 0x6d6f6f76) return [at, at + size];
       at += size;
     }
-    return false;
+    return null;
   }
+  // The place of a four-letter name in it, or -1
+  find(name) {
+    const [from, to] = this.moov || [0, 0], code = [...name].map((c) => c.charCodeAt(0));
+    for (let at = from; at < to - 4; at++) if (code.every((c, i) => this.bytes[at + i] === c)) return at;
+    return -1;
+  }
+  // Split into pieces? Those have an "mvex"
+  inPieces() { return this.find("mvex") >= 0; }
+  // The AV1 settings kept at the top of the file, or null
+  av1Header() {
+    const at = this.find("av1C");
+    if (at < 0) return null;
+    const size = new DataView(this.bytes.buffer).getUint32(at - 4);
+    return size > 12 && size < 4096 ? this.bytes.slice(at + 8, at - 4 + size) : null;
+  }
+  get percent() { return this.size ? Math.floor((this.parts.reduce((sum, [from, to]) => sum + to - from, 0) / this.size) * 100) : 0; }
 
   whenComplete() {
     if (this.complete) return Promise.resolve();

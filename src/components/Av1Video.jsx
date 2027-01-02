@@ -5,20 +5,24 @@
 
   The video loads when the note is on screen (big ones after a tap) and can play
   while it's still loading. Scrolling away stops the player, not the loading.
-  It starts muted. In full screen, swiping down closes it.
+  It starts muted. In full screen, swiping down closes it (src/lib/useFullScreen.js).
 */
 import { useEffect, useRef, useState } from "react";
 import { Av1Player } from "../lib/av1Player.js";
 import { VideoFile } from "../lib/videoFile.js";
+import { useFullScreen } from "../lib/useFullScreen.js";
 import Icon from "./Icon.jsx";
 
 const LOAD_BY_ITSELF = 30 * 1024 * 1024;   // bytes; bigger ones wait for a tap
 const HIDE_BAR_AFTER = 2500;
+const STUCK_AFTER = 6;                     // seconds without a new picture: say what's going on
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export default function Av1Video({ links, title, onProblem }) {
+  const slot = useRef(null);                       // its place in the note, kept while it's full screen
   const box = useRef(null);
+  const shade = useRef(null);
   const holder = useRef(null);
   const player = useRef(null);
   const file = useRef(null);                       // the video, kept in memory while the note is open
@@ -29,12 +33,14 @@ export default function Av1Video({ links, title, onProblem }) {
   const [big, setBig] = useState(0);               // its size in MB, when it waits for a tap
   const [state, setState] = useState({ ready: false, playing: false, waiting: false, time: 0, duration: 0, muted: true });
   const [shape, setShape] = useState(9 / 16);
-  const [full, setFull] = useState(false);
+  const { full, moving, open: openFull, close: closeFull, swiped, swipeHandlers } = useFullScreen({ slot, box, picture: holder, shade, shape });
+  const [attempt, setAttempt] = useState(0);       // goes up when the phone dropped the picture
+  const [stuck, setStuck] = useState("");
   const [quiet, setQuiet] = useState(false);       // playing and untouched: the bar fades away
 
   useEffect(() => {
-    const seen = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "100px" });
-    seen.observe(box.current);
+    const seen = new IntersectionObserver((all) => setNear(all.at(-1).isIntersecting), { rootMargin: "100px" });
+    seen.observe(slot.current);
     return () => seen.disconnect();
   }, []);
 
@@ -54,6 +60,8 @@ export default function Av1Video({ links, title, onProblem }) {
         // A new canvas each time: one that was closed can't be drawn on again
         const canvas = document.createElement("canvas");
         holder.current.replaceChildren(canvas);
+        // Phones take the picture away from pages in the background
+        canvas.addEventListener("webglcontextlost", () => { if (!stopped) setAttempt((n) => n + 1); });
         const made = new Av1Player(canvas, (s) => {
           if (stopped) return;
           if (s.error) return onProblem(s.error);
@@ -73,7 +81,21 @@ export default function Av1Video({ links, title, onProblem }) {
       player.current = null;
       setState((s) => ({ ...s, ready: false, playing: false, waiting: false, time: 0, muted: true }));
     };
-  }, [active, wanted]);
+  }, [active, wanted, attempt]);
+
+  // No new picture for a while? Show some numbers, so it can be found out why
+  const trying = state.playing || (active && !state.ready && !big);
+  useEffect(() => {
+    if (!trying) return;
+    let drawn = -1, seconds = 0;
+    const timer = setInterval(() => {
+      const made = player.current, now = made?.stats.drawn ?? 0;
+      seconds = now === drawn ? seconds + 1 : 0;
+      drawn = now;
+      setStuck(seconds < STUCK_AFTER ? "" : `${file.current?.percent ?? 0}% loaded, ${made?.describe() ?? "not started"}`);
+    }, 1000);
+    return () => { clearInterval(timer); setStuck(""); };
+  }, [trying]);
 
   // The bar fades while it plays, and comes back with a tap or the mouse
   const timer = useRef(0);
@@ -84,63 +106,9 @@ export default function Av1Video({ links, title, onProblem }) {
   };
   useEffect(() => { stir(); return () => clearTimeout(timer.current); }, [state.playing]);
 
-  // Full screen: lifted above the whole page (iPhones have no full screen for this)
-  useEffect(() => {
-    const el = box.current;
-    if (!full) return;
-    if (el.showPopover) { el.popover = "manual"; el.showPopover(); }
-    const onKey = (e) => { if (e.key === "Escape") setFull(false); };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      if (el.popover) { try { el.hidePopover(); } catch {} el.popover = null; }
-    };
-  }, [full]);
-
-  // Full screen: the video follows the finger down, and closes if let go far or fast enough
-  const swipe = useRef(null);
-  const swiped = useRef(false);                    // that wasn't a tap
-  const move = (y, animated) => {
-    const el = box.current;
-    el.style.transition = animated ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
-    el.style.transform = y ? `translateY(${y}px)` : "";
-  };
-  const swipeStart = (e) => {
-    swiped.current = false;
-    if (full && e.isPrimary) swipe.current = { y: e.clientY, x: e.clientX, last: e.clientY, when: e.timeStamp, speed: 0, on: false };
-  };
-  const swipeMove = (e) => {
-    const s = swipe.current;
-    if (!s || !e.isPrimary) return;
-    const dy = e.clientY - s.y;
-    if (!s.on) {
-      if (Math.hypot(dy, e.clientX - s.x) < 10) return;
-      swiped.current = true;
-      if (dy < Math.abs(e.clientX - s.x)) { swipe.current = null; return; }
-      s.on = true;
-      s.y += 10;
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
-    const gap = e.timeStamp - s.when;
-    if (gap > 0) s.speed = 0.6 * ((e.clientY - s.last) / gap) + 0.4 * s.speed;   // px per ms
-    Object.assign(s, { last: e.clientY, when: e.timeStamp });
-    move(Math.max(0, e.clientY - s.y));
-  };
-  const swipeEnd = (e) => {
-    const s = swipe.current;
-    swipe.current = null;
-    if (!s?.on) return;
-    const dy = s.last - s.y, speed = e.timeStamp - s.when > 80 ? 0 : s.speed;
-    const leave = e.type === "pointerup" && dy > 0 && speed > -0.2 && (dy > innerHeight * 0.18 || speed > 0.5);
-    if (!leave) return move(0, true);
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!calm) move(innerHeight, true);
-    setTimeout(() => { if (box.current) { move(0); setFull(false); } }, calm ? 0 : 200);
-  };
-
   const { ready, playing, waiting, time, duration, muted, hasSound, soundLoading } = state;
   const toggle = () => {
-    if (!ready) { tapped.current = true; if (big) setWanted(true); return; }
+    if (!ready) { tapped.current = true; setNear(true); if (big) setWanted(true); return; }
     playing ? player.current.pause() : player.current.play();
   };
   const onPicture = () => {
@@ -152,25 +120,24 @@ export default function Av1Video({ links, title, onProblem }) {
   const busy = waiting || (near && !ready && !big);
 
   return (
+    <div className="av1-slot" ref={slot} style={{ "--shape": shape }}>
     <div
       ref={box}
-      className={"av1" + (full ? " is-full" : "") + (playing && quiet && !dragging.current ? " is-quiet" : "")}
-      style={{ "--shape": shape }}
+      className={"av1" + (full ? " is-full" : "") + (moving ? " is-moving" : "") + (playing && quiet && !dragging.current ? " is-quiet" : "")}
       role="group"
       aria-label={`Video: ${title}`}
       onPointerDown={(e) => e.stopPropagation()}   // or dragging the bar would swipe the row
       onPointerMove={stir}
     >
-      <div
-        className="av1-picture" ref={holder} onClick={onPicture}
-        onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd} onPointerCancel={swipeEnd}
-      />
+      <div className="av1-shade" ref={shade} />
+      <div className="av1-picture" ref={holder} onClick={onPicture} {...swipeHandlers} />
       {!playing && !busy && (
         <button type="button" className="av1-start" aria-label={big ? `Load video, ${big} MB` : "Play"} onClick={toggle}>
           <Icon name="play" />
         </button>
       )}
-      {busy && <span className="av1-busy" role="status"><span className="spinner" aria-hidden="true" />Loading…</span>}
+      {busy && <span className="av1-busy" role="status"><span className="spinner" aria-hidden="true" />{stuck || "Loading…"}</span>}
+      {stuck && !busy && <span className="av1-busy" role="status">{stuck}</span>}
       {big > 0 && <span className="av1-size">{big} MB</span>}
       {ready && hasSound && (
         <button type="button" className="av1-sound" aria-label={muted ? "Turn sound on" : "Mute"} onClick={() => { stir(); player.current.setMuted(!muted); }}>
@@ -189,11 +156,12 @@ export default function Av1Video({ links, title, onProblem }) {
             onChange={(e) => player.current.jump(Number(e.target.value))}
           />
           <time>{clock(time)}</time>
-          <button type="button" aria-label={full ? "Close full screen" : "Full screen"} onClick={() => setFull(!full)}>
+          <button type="button" aria-label={full ? "Close full screen" : "Full screen"} onClick={full ? closeFull : openFull}>
             <Icon name={full ? "minimize-2" : "maximize-2"} />
           </button>
         </div>
       )}
+    </div>
     </div>
   );
 }

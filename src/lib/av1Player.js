@@ -21,7 +21,7 @@ export class Av1Player {
     this.canvas = canvas;
     this.onChange = onChange;
     this.state = { ready: false, playing: false, waiting: false, time: 0, duration: 0, error: "", muted: true, hasSound: false, soundLoading: false };
-    this.stats = { decoded: 0, drawn: 0, late: 0, ms: 0, slowest: 0, waits: 0, fast: false };
+    this.stats = { decoded: 0, drawn: 0, late: 0, ms: 0, slowest: 0, waits: 0, empty: 0, fast: false };
     this.frames = [];        // decoded, not drawn yet
     this.asked = 0;          // sent to the decoder, not back yet
     this.run = 0;            // goes up with every jump: older pictures are ignored
@@ -45,6 +45,7 @@ export class Av1Player {
       const { matrix, fullRange } = await track.getColorSpace();
       this.painter = new Painter(this.canvas, matrix, fullRange);
       this.packets = new EncodedPacketSink(track);
+      this.header = file.av1Header();
       const hasSound = !!(await this.input.getPrimaryAudioTrack());
       // MP4s that come in pieces don't say how long they are (or get it wrong):
       // 0 means not known yet, until the whole file is here
@@ -187,7 +188,7 @@ export class Av1Player {
     try {
       while (run === this.run && this.next && this.frames.length + this.asked < AHEAD) {
         const { next } = this;
-        const data = next.data.slice().buffer;
+        const data = this.withHeader(next).buffer;
         this.asked++;
         this.worker.postMessage({ run, time: next.timestamp, data }, [data]);
         const after = await this.packets.getNextPacket(next);
@@ -197,12 +198,27 @@ export class Av1Player {
     if (this.feeding === run) this.feeding = null;
   }
 
+  // The decoder can't start without the "sequence header". It's usually in the
+  // first picture, but some files only have it at the top of the file.
+  withHeader({ type, data }) {
+    if (type !== "key" || !this.header || hasHeader(data)) return data.slice();
+    const both = new Uint8Array(this.header.length + data.length);
+    both.set(this.header);
+    both.set(data, this.header.length);
+    return both;
+  }
+  describe() {
+    const { decoded, empty, drawn } = this.stats;
+    return `${drawn} shown, ${decoded - empty} of ${decoded} decoded, ${this.frames.length} waiting${this.fresh ? ", new" : ""}${this.ended ? ", ended" : ""}`;
+  }
+
   onFrame({ run, time, ms, picture }) {
     this.stats.decoded++;
     this.stats.ms += ms;
     this.stats.slowest = Math.max(this.stats.slowest, ms);
     if (run !== this.run) return;
     this.asked--;
+    if (!picture) this.stats.empty++;
     if (picture && time >= this.from - 0.05) this.frames.push({ time, picture });
     this.feed();
   }
@@ -222,6 +238,9 @@ export class Av1Player {
       this.stats.drawn++;
       this.last = show.time;
       this.feed();
+    }
+    if (this.fresh && this.ended && !this.asked && !this.frames.length && this.stats.empty === this.stats.decoded) {
+      return this.set({ error: `This device can't play this video (none of its ${this.stats.decoded} AV1 pictures could be read).` });
     }
     if (waiting) {
       if (!this.fresh && this.enough()) { this.set({ waiting: false }); this.runClock(true); }
@@ -247,6 +266,20 @@ export class Av1Player {
     this.worker?.terminate();
     this.input?.dispose?.();
   }
+}
+
+// Does this AV1 data hold a sequence header (part type 1)?
+function hasHeader(data) {
+  for (let at = 0; at < data.length; ) {
+    const type = (data[at] >> 3) & 15, extra = (data[at] >> 2) & 1, sized = (data[at] >> 1) & 1;
+    if (type === 1) return true;
+    if (!sized) return false;
+    let size = 0, shift = 0, byte;
+    at += 1 + extra;
+    do { byte = data[at++]; size |= (byte & 127) << shift; shift += 7; } while (byte & 128);
+    at += size;
+  }
+  return false;
 }
 
 // Draws the decoder's pictures (brightness + two colour planes) with WebGL

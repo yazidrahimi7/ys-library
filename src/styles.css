@@ -1675,19 +1675,9 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 }
 /* Our own player for AV1 videos (Av1Video.jsx) */
 .link-row:has(.av1) { align-items: flex-start; }
-.av1 {
-  position: relative;
-  width: min(100%, 480px, 60vh * var(--shape));
-  aspect-ratio: var(--shape);
-  margin: 8px 0 0;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-  color: #fff;
-  touch-action: manipulation;
-}
+.av1-slot { width: min(100%, 480px, 60vh * var(--shape)); aspect-ratio: var(--shape); margin: 8px 0 0; }
+.av1 { position: relative; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #000; color: #fff; touch-action: manipulation; }
+.av1-shade { display: none; }
 .av1-picture { position: absolute; inset: 0; cursor: pointer; }
 .av1-picture canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
 .av1 button { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; width: 44px; height: 44px; flex: none; border-radius: 8px; color: inherit; transition: transform 100ms ease-out; }
@@ -1711,7 +1701,12 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .av1-bar input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; }
 .av1-bar input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--brand-base) var(--done), rgb(255 255 255 / 0.3) var(--done)); }
 .av1-bar input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
-.av1.is-full { position: fixed; inset: 0; z-index: 1000; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; aspect-ratio: auto; border-radius: 0; }
+.av1.is-full { position: fixed; inset: 0; z-index: 1000; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border-radius: 0; background: none; }
+.av1.is-full::backdrop { display: none; }
+.av1.is-full .av1-shade { display: block; position: absolute; inset: 0; background: #000; }
+/* While it moves, only the picture shows */
+.av1 > :is(.av1-bar, .av1-sound, .av1-start) { transition: opacity 150ms ease, transform 100ms ease-out; }
+.av1.is-moving > :is(.av1-bar, .av1-sound, .av1-start) { opacity: 0; pointer-events: none; }
 .av1.is-full .av1-bar { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); max-width: 640px; margin-inline: auto; }
 .av1.is-full .av1-start { z-index: 1; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .av1-bar { background: #0a0b0f; -webkit-backdrop-filter: none; backdrop-filter: none; } }
