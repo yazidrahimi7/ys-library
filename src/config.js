@@ -6,6 +6,8 @@
   - Add / rename / remove categories in `groups` below.
   - A category's `name` must match a "type" tag in the Notion database
     exactly (e.g. "Web"), or its cards won't show up there.
+  - `alsoTag`: a second "type" tag whose cards show in the category too (cards
+    tagged "Learn" in Notion show under UX).
   - `id` is used in the page address (#web). Keep it short, lowercase,
     no spaces.
   - `open: true` shows a group expanded when the page loads (one at a time).
@@ -80,7 +82,7 @@ const config = {
     },
     {
       name: "Learn",
-      categories: [{ id: "learn", name: "Learn" }],
+      categories: [{ id: "ux", name: "UX", alsoTag: "Learn" }],
     },
     {
       name: "Others",

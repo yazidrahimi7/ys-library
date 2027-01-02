@@ -26,10 +26,10 @@ export async function loadCards() {
 // Each Notion "type" tag is matched to a category by name, e.g. "Web" → #web.
 export function prepareCard(c) {
   const byName = (name) =>
-    allCategories.find((cat) => cat.name.toLowerCase() === name.toLowerCase() || cat.id === name.toLowerCase());
+    allCategories.find((cat) => [cat.name, cat.id, cat.alsoTag].some((n) => n?.toLowerCase() === name.toLowerCase()));
   return {
     ...c,
-    categories: c.types.map(byName).filter(Boolean).map((cat) => cat.id),
+    categories: [...new Set(c.types.map(byName).filter(Boolean).map((cat) => cat.id))],
     createdAt: Date.parse(c.createdAt) || 0,
   };
 }
