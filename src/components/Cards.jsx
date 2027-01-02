@@ -3,6 +3,7 @@
   "nothing here" message and the loading skeleton.
 */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { videoKind } from "../lib/videoKind.js";
 import config from "../config.js";
 import { displayTitle, domainOf } from "../lib/cards.js";
 import Icon from "./Icon.jsx";
@@ -265,8 +266,9 @@ function NoteVideo({ src, backup, title }) {
     if (tried < sources.length - 1) return setTried(tried + 1);
     // Does the file arrive? Then it's the format this device can't play.
     const status = backup ? await fetch(backup, { headers: { Range: "bytes=0-1" } }).then((r) => r.status, () => 0) : 0;
+    const kind = status === 206 ? await videoKind(backup).catch(() => "") : "";
     setProblem(status === 206
-      ? "This device can't play this video's format. Try saving it as an H.264 MP4 and adding it again."
+      ? `This device can't play this kind of video (${kind || "unknown kind"}).`
       : status === 403 ? "This video's link has expired. Reload the page to watch it."
       : `The video can't load right now${status ? ` (error ${status})` : ""}. Reload the page to try again.`);
   };
