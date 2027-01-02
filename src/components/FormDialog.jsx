@@ -185,11 +185,7 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
         onInput={(e) => { draft.current = mode === "website"; clearError(e.target.name || "image"); }}
       >
         <div className="sheet-head">
-          <button type="button" className="sheet-cancel" onClick={cancel}>Cancel</button>
           <h3 tabIndex={-1} ref={titleRef}>{t.title}</h3>
-          <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy} aria-label={busy ? t.busy : undefined}>
-            {busy ? <span className="spinner" aria-hidden="true" /> : t.send}
-          </button>
         </div>
 
         <div className="dialog-body sheet-body">
@@ -408,6 +404,13 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
           {mode === "website" && <p className="dialog-note">Submissions are reviewed before they appear on the site.</p>}
           {mode === "upload" && <p className="dialog-note">Images are shrunk before uploading and appear in the gallery right away.</p>}
           {images && <p className="dialog-note">The image is saved exactly as it is, up to {MAX_IMAGE_MB} MB.</p>}
+        </div>
+
+        <div className="dialog-actions sheet-actions">
+          <button type="button" className="btn btn-ghost" onClick={cancel}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy} aria-label={busy ? t.busy : undefined}>
+            {busy ? <span className="spinner" aria-hidden="true" /> : t.send}
+          </button>
         </div>
       </form>
     </dialog>

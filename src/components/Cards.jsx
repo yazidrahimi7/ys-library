@@ -284,6 +284,15 @@ function NoteVideo({ src, backup, title }) {
       : status === 403 ? "This video's link has expired. Reload the page to watch it."
       : `The video can't load right now${status ? ` (error ${status})` : ""}. Reload the page to try again.`);
   };
+  // Leaving full screen turns the sound off again (iPhones have their own event for it)
+  useEffect(() => {
+    const el = video.current;
+    if (!el) return;
+    const mute = () => { if (document.fullscreenElement !== el) el.muted = true; };
+    el.addEventListener("fullscreenchange", mute);
+    el.addEventListener("webkitendfullscreen", mute);
+    return () => { el.removeEventListener("fullscreenchange", mute); el.removeEventListener("webkitendfullscreen", mute); };
+  }, [current, av1, problem]);
   // It can fail before the row is on the page, when onError isn't heard yet
   useEffect(() => { if (video.current?.error) onError(); }, [current]);
   if (!current || problem) return <span className="link-note">{problem || "The video can't load right now. Reload the page to try again."}</span>;

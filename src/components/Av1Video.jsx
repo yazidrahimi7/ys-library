@@ -5,7 +5,7 @@
 
   The video loads when the note is on screen (big ones after a tap) and can play
   while it's still loading. Scrolling away stops the player, not the loading.
-  It starts muted. In full screen, swiping down closes it (src/lib/useFullScreen.js).
+  It starts muted, and is muted again after full screen. In full screen, swiping down closes it (src/lib/useFullScreen.js).
 */
 import { useEffect, useRef, useState } from "react";
 import { Av1Player } from "../lib/av1Player.js";
@@ -34,6 +34,8 @@ export default function Av1Video({ links, title, onProblem }) {
   const [state, setState] = useState({ ready: false, playing: false, waiting: false, time: 0, duration: 0, muted: true });
   const [shape, setShape] = useState(9 / 16);
   const { full, moving, open: openFull, close: closeFull, swiped, swipeHandlers } = useFullScreen({ slot, box, picture: holder, shade, shape });
+  // Leaving full screen turns the sound off again
+  useEffect(() => { if (full) return () => player.current?.setMuted(true); }, [full]);
   const [attempt, setAttempt] = useState(0);       // goes up when the phone dropped the picture
   const [stuck, setStuck] = useState("");
   const [quiet, setQuiet] = useState(false);       // playing and untouched: the bar fades away

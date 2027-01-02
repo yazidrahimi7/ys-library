@@ -45,9 +45,10 @@ export default function Topbar({ query, onQuery, onMenu, onSubmit, submitLabel, 
     const onScroll = () => {
       if (!ticking) { ticking = true; requestAnimationFrame(update); }
     };
+    update();   // a new page starts at the top, and that doesn't always count as scrolling
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [page]);
 
   return (
     <div className="topbar" ref={bar}>
