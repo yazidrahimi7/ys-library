@@ -1,6 +1,6 @@
 /*
   SIDEBAR — logo, the menu (groups and categories from config.js) and the
-  Submit card. Two highlights glide behind the rows (Motion springs):
+  "Suggest a website" row. Two highlights glide behind the rows (Motion springs):
     - the active page's highlight slides when you pick another page
     - a hover highlight follows the mouse from row to row
   On tablets and phones the sidebar slides in from the menu button and can be
@@ -18,7 +18,7 @@ import Icon from "./Icon.jsx";
 const GLIDE = { type: "spring", bounce: 0, visualDuration: 0.3 };
 const INSTANT = { duration: 0 };
 
-export default function Sidebar({ open, onClose, activeId, query, openGroups, onToggleGroup, onGo, unlocked, ctaLabel, onSubmit }) {
+export default function Sidebar({ open, onClose, activeId, query, openGroups, onToggleGroup, onGo, unlocked, submitText, onSubmit }) {
   const panel = useRef(null);
   const backdrop = useRef(null);
   useDrawer({ open, onClose, panel, backdrop });
@@ -48,14 +48,10 @@ export default function Sidebar({ open, onClose, activeId, query, openGroups, on
           unlocked={unlocked}
         />
 
-        <div className="promo">
-          <div className="promo-art" aria-hidden="true" />
-          <p className="promo-heading">{config.promo.heading}</p>
-          <p className="promo-text">{config.promo.text}</p>
-          <button className="btn-pill" onClick={onSubmit}>
-            <Icon name="plus" /> <span>{ctaLabel}</span>
-          </button>
-        </div>
+        {/* Opens the form, as does the S key (App.jsx). Desktop only. */}
+        <button className="suggest" aria-keyshortcuts="s" onClick={onSubmit}>
+          <Icon name="plus" /> <span>{submitText}</span> <kbd className="search-kbd" aria-hidden="true">S</kbd>
+        </button>
       </aside>
       <div className={"sidebar-backdrop" + (open ? " is-open" : "")} ref={backdrop} onClick={onClose} />
     </>

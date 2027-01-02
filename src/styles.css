@@ -213,43 +213,28 @@ a { color: inherit; }
 .nav-chevron { transition: transform 200ms var(--ease-out); }
 .nav-group.is-open .nav-chevron { transform: rotate(180deg); }
 
-/* Submit card at the bottom of the sidebar */
-.promo {
-  margin-top: auto;
-  padding: 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  text-align: center;
-}
-/* Image at the top of the sidebar's Submit card — replace images/promo-art.png to change it */
-.promo-art {
-  height: 84px;
-  border-radius: 6px;
-  background: #1638a8 url("/images/promo-art.png") center / cover no-repeat;
-}
-.promo-heading { margin: 16px 0 4px; font-size: 16px; font-weight: 500; line-height: 20px; }
-.promo-text { margin: 0 0 16px; color: var(--text-2); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
-
-.btn-pill {
-  display: inline-flex;
+/* "Suggest a website": a quiet row at the bottom of the sidebar */
+.suggest {
+  display: flex;
   align-items: center;
-  justify-content: center;
   gap: 10px;
   width: 100%;
-  padding: 14px 20px;
+  margin-top: auto;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 999px;
-  background: var(--text);
-  color: var(--bg);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  text-transform: uppercase;
-  transition: transform 160ms var(--ease-out), opacity 150ms ease;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: 500 14px/20px var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
 }
-.btn-pill:hover { opacity: 0.9; }
-.btn-pill:active { transform: scale(0.97); }
+.suggest .icon { flex-shrink: 0; width: 16px; height: 16px; }
+.suggest .search-kbd { margin-left: auto; }
+.suggest:hover { background: var(--hover); }
+.suggest:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.suggest:active { background: var(--mid); }
 
 /* ============================================================
    MAIN: search + sections
@@ -1082,7 +1067,7 @@ div.shot-img { height: 240px; background: var(--mid); }
   .submit-btn { flex-shrink: 0; width: 56px; height: 56px; background: var(--mid); color: var(--text); }
 
   /* Submit lives next to the search bar here, so hide the sidebar's Submit card */
-  .promo { display: none; }
+  .suggest { display: none; }
 }
 
 @media (max-width: 767px) {
@@ -1165,14 +1150,6 @@ div.shot-img { height: 240px; background: var(--mid); }
 .nav-chevron { width: 16px; height: 16px; color: var(--text-2); }
 .nav-highlight { background: var(--mid); }
 .nav-hover { background: var(--hover); }
-
-/* Submit card: a bordered card like the dashboard's panels */
-.promo { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); }
-.promo-art { height: 72px; border-radius: var(--radius); }
-.promo-heading { margin: 12px 0 2px; font-size: 14px; font-weight: 500; }
-.promo-text { margin-bottom: 12px; }
-.btn-pill { padding: 9px 14px; border-radius: var(--radius); font-family: var(--font); font-size: 14px; font-weight: 500; text-transform: none; gap: 6px; }
-.btn-pill .icon { width: 16px; height: 16px; }
 
 /* ---------- Main panel ---------- */
 .main {
@@ -1566,7 +1543,7 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .nav-item:active { color: var(--text); }
 .nav-item:active > span { transform: scale(0.97); transform-origin: left; transition-duration: 100ms; }
 .icon-btn:active { background: var(--mid); color: var(--text); transform: scale(0.92); transition-duration: 100ms; }
-:is(.btn, .btn-pill, .shot, .view-all):active { transform: scale(0.97); transition-duration: 100ms; }
+:is(.btn, .shot, .view-all):active { transform: scale(0.97); transition-duration: 100ms; }
 .link-row:active { background: var(--mid); }
 .link-row:active .link-arrow { color: var(--text); transform: scale(0.92); transition-duration: 100ms; }
 .lightbox-nav:active { transform: translateY(-50%) scale(0.92); }
@@ -1645,7 +1622,7 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   :is(.dialog, .lightbox) [data-grow],
   .toast, .topbar.is-hidden, .card .card-thumb, .card .card-frame, .card .card-arrow, .nav-item > span,
-  :is(.btn, .btn-pill, .shot, .view-all, .link-arrow):active, .icon-btn:not(.lightbox-nav):active { transform: none !important; filter: none !important; }
+  :is(.btn, .shot, .view-all, .link-arrow):active, .icon-btn:not(.lightbox-nav):active { transform: none !important; filter: none !important; }
 }
 /* People who ask for less see-through or more contrast get a solid bar with an edge */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

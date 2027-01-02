@@ -75,6 +75,7 @@ export default function App() {
   const mode = isGallery(active) ? "upload" : isLocked(active) ? "archive" : "website";
   const ctaLabel = { upload: "Upload", archive: "Add", website: "Submit" }[mode];
   const ctaAria = { upload: "Upload a screenshot", archive: `Add to ${tab?.name}`, website: "Submit a website" }[mode];
+  const submitText = { upload: "Upload a screenshot", archive: "Add", website: config.suggestText }[mode];
 
   // Load the cards; show grey placeholders if that takes a moment
   useEffect(() => {
@@ -144,7 +145,23 @@ export default function App() {
   };
   // Opening a group closes the one that was open
   const toggleGroup = (name) => setOpenGroups((s) => new Set(s.has(name) ? [] : [name]));
-  const openForm = () => { setSidebarOpen(false); setFormOpen(true); };
+  // On a locked _archive, ask for the PIN first: nothing can be saved without it
+  const openForm = () => { setSidebarOpen(false); locked ? setPinOpen(true) : setFormOpen(true); };
+
+  // The S key opens the form too, except while typing or with something open
+  const openFormRef = useRef(openForm);
+  openFormRef.current = openForm;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key.toLowerCase() !== "s" || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return;
+      if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+      if (document.querySelector("dialog[open], [role='menu']")) return;
+      e.preventDefault();   // or the "s" lands in the form's first field
+      openFormRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   // To add a sound when the sidebar opens: put the file in public/sounds/
   // and call playSound("name") from src/lib/sound.js here
   const openSidebar = () => setSidebarOpen(true);
@@ -377,7 +394,7 @@ export default function App() {
         onToggleGroup={toggleGroup}
         onGo={goTo}
         unlocked={Boolean(archive.pin)}
-        ctaLabel={ctaLabel}
+        submitText={submitText}
         onSubmit={openForm}
       />
 

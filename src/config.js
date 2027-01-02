@@ -37,11 +37,8 @@ const config = {
   moreTag: "More",
   moreHeading: "More",
 
-  // The card at the bottom of the sidebar
-  promo: {
-    heading: "Have a nice idea?",
-    text: "Submit here",
-  },
+  // The row at the bottom of the sidebar that opens the form
+  suggestText: "Suggest a website",
 
   groups: [
     {

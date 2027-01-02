@@ -166,6 +166,8 @@ Tags show under the image when it's enlarged, and the search bar searches them t
 Setup: in Vercel add `UPLOAD_PASSWORD` = your password. Never put the password in the code — this repo is public. Without it, nobody
 (including you) can upload — the assets repo is public, so uploads must be locked.
 
+On a computer, press **S** anywhere to open the submit form (Ctrl/⌘ K jumps to the search).
+
 In the image viewer, pinch to zoom (Ctrl + scroll on a computer), drag to look around, and
 double-tap to go back to normal (`src/lib/useZoom.js`). Le Mage uses the same viewer.
 
