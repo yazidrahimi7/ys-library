@@ -148,7 +148,7 @@ with access to **only** `ys-library-assets` and **Contents: Read and write**. In
 - `CRON_SECRET` = any long random text (protects the daily catch-up run)
 - `UPLOAD_PASSWORD` = your upload password (for uploading to the Screenshots gallery)
 - `ARCHIVE_PIN` = your 6-digit PIN for the private `_archive` folder
-- `ARCHIVE_KEY` = long random text that scrambles Le Dot notes in Notion (keep a copy!)
+- `ARCHIVE_KEY` = not needed; only if you switch on scrambled notes (see `_archive` below)
 
 ## Screenshots gallery
 
@@ -203,15 +203,14 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   **Delete** button; swiping past half the row deletes it straight away. On desktop, press and
   hold a row to show Delete. Deleting unticks `Published` in Notion (the row isn't erased —
   tick it again to bring it back), and a toast confirms it.
-- **Scrambled in Notion:** names and descriptions in **Le Dot** are encrypted (AES-256) before they're
-  saved, so Notion only shows `enc1:…`. The site shows them normally after the PIN. Notes typed
-  straight in Notion are scrambled the next time you open the folder. Needs `ARCHIVE_KEY` in Vercel:
-  a long random text (32+ characters). **Without that key the notes can't be read again**, so keep a
-  copy in a safe place and never change it. Which tabs: `SECRET_TABS` in `lib/notion.js`.
+- **Scrambling notes in Notion (off):** the site can encrypt Le Dot's names and descriptions, so Notion
+  only shows `enc1:…`. To switch it on, add `"Le Dot"` to `SECRET_TABS` in `lib/notion.js` and
+  `ARCHIVE_KEY` (a long random text, 32+ characters) in Vercel. **Without that key scrambled notes
+  can't be read again**, so keep a copy in a safe place and never change it.
 - **Videos in Le Dot:** a note can have one video (MP4, MOV or WebM, up to 100 MB). It goes from the
   browser straight to a **private** Vercel Blob store; the links to watch it stop working after
-  6 hours. Notion only holds a scrambled reference. The video file itself isn't scrambled: anyone
-  with access to the Vercel account can open it. Deleting the note erases its video for good.
+  6 hours. In Notion the note ends with a `[video:…]` line (leave it there): only
+  a reference, it can't be opened. Anyone with access to the Vercel account can open the video. Deleting the note erases its video for good.
   Uploads stop at 900 MB in total, because going over the free 1 GB locks the store for 30 days.
   Setup: in Vercel open the project → **Storage** → **Create Storage** → **Blob** → access **Private**,
   connect it to this project, then redeploy. Code and limits: `lib/videos.js`.

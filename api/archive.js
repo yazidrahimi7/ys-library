@@ -25,12 +25,12 @@
   lib/notion.js). They're never sent by /api/cards or saved in
   data/cms.json, so only someone with the PIN can see them.
 
-  Notes in SECRET_TABS (Le Dot) are scrambled in Notion and readable here, with
-  the ARCHIVE_KEY Environment Variable (see lib/secret.js).
+  Notes in SECRET_TABS (none right now) are scrambled in Notion and readable
+  here, with the ARCHIVE_KEY Environment Variable (see lib/secret.js).
 */
 
 import { timingSafeEqual } from "node:crypto";
-import { ARCHIVE_TABS, createArchiveImage, fetchPublishedCards, createArchiveRow, fetchRow, SECRET_TABS, setPublished, setText } from "../lib/notion.js";
+import { ARCHIVE_TABS, createArchiveImage, fetchPublishedCards, createArchiveRow, fetchRow, SECRET_TABS, setPublished, setText, VIDEO_TABS } from "../lib/notion.js";
 import { hasKey, isSealed, seal, unseal } from "../lib/secret.js";
 import { deleteVideo, hasVideoStore, isVideoPath, splitVideo, startUpload, VideoError, videoExists, watchLinks, withVideo } from "../lib/videos.js";
 
@@ -119,15 +119,16 @@ export default async function handler(req, res) {
     if (title.length > LIMITS.title || url.length > LIMITS.url || description.length > LIMITS.description) return res.status(400).json({ error: "That's too long." });
 
     const video = String(body.video || "");
-    if (video && (!SECRET_TABS.includes(tab) || !isVideoPath(video))) return res.status(400).json({ error: "That video can't be added here." });
+    if (video && (!VIDEO_TABS.includes(tab) || !isVideoPath(video))) return res.status(400).json({ error: "That video can't be added here." });
 
     const secret = SECRET_TABS.includes(tab);
     // Never save a readable copy by accident
     if (secret && !hasKey()) return res.status(500).json({ error: `${tab} isn't set up yet: add ARCHIVE_KEY in Vercel, then redeploy.` });
     if (video && !(await videoExists(video))) return res.status(400).json({ error: "The video didn't arrive. Choose it again." });
-    const saved = secret ? { title: seal(title), description: seal(withVideo(description, video)) } : { title, description };
+    const text = withVideo(description, video);
+    const saved = secret ? { title: seal(title), description: seal(text) } : { title, description: text };
     const row = await createArchiveRow(notion, { ...saved, url, tab });
-    const [card] = await addVideos([{ ...row, title, description: withVideo(description, video) }]);
+    const [card] = await addVideos([{ ...row, title, description: text }]);
     res.status(200).json({ ok: true, card });
   } catch (err) {
     if (err instanceof VideoError) return res.status(400).json({ error: err.message });
@@ -136,7 +137,7 @@ export default async function handler(req, res) {
   }
 }
 
-const isSecret = (card) => card.types.some((t) => SECRET_TABS.some((s) => s.toLowerCase() === t.toLowerCase()));
+const isIn = (tabs, card) => card.types.some((t) => tabs.some((s) => s.toLowerCase() === t.toLowerCase()));
 
 // A scrambled card → the real text
 function readable(card) {
@@ -151,7 +152,7 @@ function readable(card) {
 // Takes the video out of each note's description and adds `video`: a link to
 // watch it, or "" when the store can't be reached (the note still shows)
 async function addVideos(cards) {
-  const split = cards.map((c) => (isSecret(c) ? splitVideo(c.description) : { description: c.description, path: "" }));
+  const split = cards.map((c) => (isIn(VIDEO_TABS, c) ? splitVideo(c.description) : { description: c.description, path: "" }));
   const paths = split.map((s) => s.path).filter(Boolean);
   if (!paths.length) return cards;
   const links = await watchLinks(paths).catch((err) => { console.error(err); return []; });
@@ -166,7 +167,7 @@ async function addVideos(cards) {
 async function scrambleOldNotes(notion, cards) {
   if (!hasKey()) return;
   const plain = (text) => text && !isSealed(text);
-  const todo = cards.filter((c) => isSecret(c) && (plain(c.title) || plain(c.description))).slice(0, 40);
+  const todo = cards.filter((c) => isIn(SECRET_TABS, c) && (plain(c.title) || plain(c.description))).slice(0, 40);
   const next = async () => {
     const card = todo.shift();
     if (!card) return;
