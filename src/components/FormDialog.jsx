@@ -3,15 +3,15 @@
     "website" → api/submit.js adds an unpublished row in Notion
     "upload"  → api/upload.js adds an image to the gallery (needs your password)
     "archive" → api/archive.js adds a row to the open _archive tab: title and/or
-                link; an image in tabs with `images` (Le Mage); name and
-                description in tabs with `notes` (Le Dot)
+                link; an image in tabs with `images` (Le Mage); name,
+                description and an optional video in tabs with `notes` (Le Dot)
 */
 import { useEffect, useRef, useState } from "react";
 import { allCategories, isGallery, isLocked } from "../config.js";
 import {
   domainOf, normalizeUrl, savePassword, savedPassword, shrinkImage, submitErrorFor, tagsFrom, timeFromNow, prepareCard,
 } from "../lib/cards.js";
-import { addImageToArchive, addToArchive, IMAGE_TYPES, MAX_IMAGE_MB, PinError } from "../lib/archive.js";
+import { addImageToArchive, addToArchive, IMAGE_TYPES, MAX_IMAGE_MB, MAX_VIDEO_MB, PinError, uploadVideo, VIDEO_TYPES, videoProblem } from "../lib/archive.js";
 import { useDialog } from "../lib/useDialog.js";
 import { useToast } from "./Toast.jsx";
 import Icon from "./Icon.jsx";
@@ -43,6 +43,10 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
   const draft = useRef(false);                      // closed half-filled: keep it for next time
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState(null);       // the chosen image: { file, url }
+  const [video, setVideo] = useState(null);         // notes: the chosen video file
+  const [sent, setSent] = useState(null);           // upload progress, 0 to 100
+  const uploaded = useRef({});                      // a video that arrived: { file, path }, so a retry doesn't send it again
+  const videoInput = useRef(null);
   const [tags, setTags] = useState([]);
   const [askPassword, setAskPassword] = useState(!savedPassword());
   const [quota, setQuota] = useState(null);
@@ -63,6 +67,8 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
     form.current.reset();
     setPicking(false);
     setPicked(null);
+    setVideo(null);
+    uploaded.current = {};
     setTags([]);
     setLink("");
     setAskPassword(!savedPassword());
@@ -139,9 +145,13 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
         if (!images && !title && !url) throw new FieldError("archiveTitle", "Add a title or a link.");
         const tab = archiveTab === activeCategory.tabs[0] ? "" : archiveTab.name;
         try {
+          if (video && uploaded.current.file !== video) {
+            setSent(0);
+            uploaded.current = { file: video, path: await uploadVideo(archivePin, video, setSent) };
+          }
           onArchived(await (images
             ? addImageToArchive(archivePin, picked?.file, { title, tab })
-            : addToArchive(archivePin, { title, url, description, tab })));
+            : addToArchive(archivePin, { title, url, description, tab, video: video ? uploaded.current.path : "" })));
         } catch (err) {
           if (err instanceof PinError) onPinChanged();
           throw err;
@@ -155,10 +165,13 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
       onClose();
       toast(t.done);
     } catch (err) {
+      // The folder locked itself during a long upload: nobody sees the form
+      if (!ref.current?.open) toast(`Not saved: ${err.message || "something went wrong"}`, { error: true });
       setErrors({ [err.field || "form"]: err.message || "Something went wrong. Please try again." });
       if (err.field) setFailed((n) => n + 1);
     } finally {
       setBusy(false);
+      setSent(null);
     }
   };
 
@@ -238,6 +251,42 @@ export default function FormDialog({ open, mode, activeCategory, archivePin, arc
             {mode === "archive" && archiveTab.notes && (
               <FormField className="row" label="Description">
                 <textarea name="archiveDescription" rows={4} maxLength={2000} />
+              </FormField>
+            )}
+            {mode === "archive" && archiveTab.notes && (
+              <FormField
+                className="row" label="Video" error={errors.video}
+                hint={sent !== null ? (sent < 100 ? `Uploading ${sent}%. Keep this page open.` : "Saving…") : video ? `${Math.max(0.1, video.size / 1024 / 1024).toFixed(1)} MB` : undefined}
+              >
+                {(control) => (
+                  <div className="row-image">
+                    <span className={video ? undefined : "row-empty"}>{video ? video.name : `Optional, up to ${MAX_VIDEO_MB} MB`}</span>
+                    {video ? (
+                      <button
+                        type="button" className="icon-btn" aria-label="Remove video" disabled={busy}
+                        onClick={() => { setVideo(null); videoInput.current.value = ""; }}
+                      >
+                        <Icon name="x" />
+                      </button>
+                    ) : (
+                      <button {...control} type="button" className="row-upload" aria-label="Choose a video" onClick={() => { onPicking(true); videoInput.current.click(); }}>
+                        <Icon name="upload" /> Upload
+                      </button>
+                    )}
+                    <input
+                      ref={videoInput} type="file" accept={VIDEO_TYPES} hidden
+                      onChange={(e) => {
+                        onPicking(false);
+                        const file = e.target.files[0];
+                        if (!file) return;          // closed without choosing
+                        const problem = videoProblem(file);
+                        setVideo(problem ? null : file);
+                        if (problem) e.target.value = "";
+                        setErrors((all) => ({ ...all, video: problem || undefined }));
+                      }}
+                    />
+                  </div>
+                )}
               </FormField>
             )}
             {mode === "archive" && !archiveTab.notes && !images && (

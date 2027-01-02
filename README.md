@@ -192,7 +192,7 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   Le Dot rows are a name and a description, and it has its own search box. Change the tabs in
   `tabs` in `src/config.js` and `ARCHIVE_TABS` in `lib/notion.js`.
 - **Adding:** the **Add** button adds to the open tab. Its form has just **Title** and **URL**,
-  both optional (but not both empty); in Le Mage it has **Image** and **Title**, in Le Dot **Name** and **Description**. Rows are added
+  both optional (but not both empty); in Le Mage it has **Image** and **Title**, in Le Dot **Name**, **Description** and **Video** (optional). Rows are added
   to Notion published, tagged `_archive` (plus `Le Mage` or `Le Dot`).
   If the title is empty, the domain is shown instead.
 - **Private:** rows tagged `_archive` are never sent by `/api/cards`, never saved in
@@ -208,6 +208,13 @@ You can also add gallery images straight in Notion: a row with `type` = Screensh
   straight in Notion are scrambled the next time you open the folder. Needs `ARCHIVE_KEY` in Vercel:
   a long random text (32+ characters). **Without that key the notes can't be read again**, so keep a
   copy in a safe place and never change it. Which tabs: `SECRET_TABS` in `lib/notion.js`.
+- **Videos in Le Dot:** a note can have one video (MP4, MOV or WebM, up to 100 MB). It goes from the
+  browser straight to a **private** Vercel Blob store; the links to watch it stop working after
+  6 hours. Notion only holds a scrambled reference. The video file itself isn't scrambled: anyone
+  with access to the Vercel account can open it. Deleting the note erases its video for good.
+  Uploads stop at 900 MB in total, because going over the free 1 GB locks the store for 30 days.
+  Setup: in Vercel open the project → **Storage** → **Create Storage** → **Blob** → access **Private**,
+  connect it to this project, then redeploy. Code and limits: `lib/videos.js`.
 - You can also add rows straight in Notion: `type` = `_archive`, `Published` ticked. For the other
   tabs, add the tag `Le Mage` or `Le Dot` too.
 

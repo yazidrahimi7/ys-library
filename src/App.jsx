@@ -170,10 +170,13 @@ export default function App() {
   // Delete: hide the row at once, then untick "Published" in Notion.
   // If that fails, the row comes back.
   const removeFromArchive = async (item) => {
+    // A video can't be brought back, and a swipe is easily made by accident
+    if (item.video !== undefined && !window.confirm("Delete this note and its video? The video can't be brought back.")) return;
     setArchive((a) => ({ ...a, cards: a.cards.filter((c) => c !== item) }));
     try {
-      await deleteFromArchive(archive.pin, item.id);
-      toast("Deleted from _archive");
+      const { videoLeft } = await deleteFromArchive(archive.pin, item.id);
+      if (videoLeft) toast("Note deleted, but its video is still in Vercel's storage", { error: true });
+      else toast("Deleted from _archive");
     } catch (err) {
       setArchive((a) => ({ ...a, cards: [...a.cards, item] }));
       toast(`Couldn't delete: ${err.message}`, { error: true });
@@ -421,7 +424,11 @@ export default function App() {
         onClose={() => { picking.current = false; setFormOpen(false); }}
         onPicking={(on) => { picking.current = on; }}
         onUploaded={(card) => setCards((list) => [...list, card])}
-        onArchived={(card) => { setArchive((a) => ({ ...a, cards: [...a.cards, card] })); setTabQuery(""); }}
+        onArchived={(card) => {
+          // Locked while a video was still uploading? It's there after the PIN.
+          setArchive((a) => (a.pin ? { ...a, cards: [...a.cards.filter((c) => c.id !== card.id), card] } : a));
+          setTabQuery("");
+        }}
         onPinChanged={() => setArchive({ pin: "", cards: [] })}
       />
       <PinDialog

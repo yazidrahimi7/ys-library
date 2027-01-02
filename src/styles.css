@@ -767,6 +767,7 @@ div.shot-img { height: 240px; background: var(--mid); }
 .row-image > input::placeholder { color: var(--text-2); }
 .row-image > img { flex: none; width: 48px; height: 32px; border-radius: 4px; object-fit: cover; }
 .row-image > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.row-image > .row-empty { color: var(--text-2); font-size: inherit; }
 .row-image > .icon-btn { flex: none; width: 44px; height: 44px; margin-right: -14px; }
 .row-upload {
   flex: none;
@@ -1661,6 +1662,17 @@ a, button, label, .card { -webkit-tap-highlight-color: transparent; }
 .more-title { margin: 0 0 12px; color: var(--text-2); font-size: 14px; font-weight: 500; line-height: 20px; }
 .more .link-row.is-note:hover, .more .link-row.is-note:active { background: none; }   /* nothing to open */
 
+.link-row:has(.note-video) { align-items: flex-start; }   /* icon beside the title */
+.note-video {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  max-height: 60vh;
+  margin-top: 8px;
+  border-radius: 8px;
+  background: #000;
+  touch-action: manipulation;
+}
 .link-note { color: var(--text-2); font-size: 14px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 1199px) {
   .chip { height: 44px; padding: 0 16px; }

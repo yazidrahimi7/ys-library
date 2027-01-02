@@ -4,14 +4,18 @@
   ============================================================
   GET              → the archive's cards
   POST             → add one: { title, url, tab } (title and url are optional, but
-                     not both empty), or for Le Dot { title, description, tab }.
+                     not both empty), or for Le Dot { title, description, tab, video }.
+                     `video` (optional) is the path of an uploaded video; to get
+                     one, POST { startVideo: { type, size } } first and send the
+                     file to the link it gives (see lib/videos.js)
                      For Le Mage: the image file itself as the body
                      (application/octet-stream), with its tab and title in the
                      X-Tab and X-Title headers (URL-encoded). A small
                      preview may follow the image in the same body; X-Preview
                      is then its size in bytes
   DELETE ?id=<id>  → remove one (unticks "Published" in Notion, so it's
-                     hidden but not lost — tick it again to bring it back)
+                     hidden but not lost — tick it again to bring it back).
+                     Its video, if any, is erased for good
 
   Every request must send the PIN in the "X-Archive-Pin" header. It's
   checked against the ARCHIVE_PIN Environment Variable in Vercel (6 digits)
@@ -28,6 +32,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { ARCHIVE_TABS, createArchiveImage, fetchPublishedCards, createArchiveRow, fetchRow, SECRET_TABS, setPublished, setText } from "../lib/notion.js";
 import { hasKey, isSealed, seal, unseal } from "../lib/secret.js";
+import { deleteVideo, hasVideoStore, isVideoPath, splitVideo, startUpload, VideoError, videoExists, watchLinks, withVideo } from "../lib/videos.js";
 
 // Length limits (characters)
 const LIMITS = { title: 200, url: 1000, description: 2000 };
@@ -60,7 +65,7 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       const cards = await fetchPublishedCards(notion, { archived: true });
       await scrambleOldNotes(notion, cards);
-      return res.status(200).json({ cards: cards.map(readable) });
+      return res.status(200).json({ cards: await addVideos(cards.map(readable)) });
     }
 
     if (req.method === "DELETE") {
@@ -73,7 +78,10 @@ export default async function handler(req, res) {
       const ourDb = String(notion.databaseId || "").replace(/-/g, "");
       if (row.databaseId !== ourDb || !row.archived) return res.status(404).json({ error: "Not found" });
       await setPublished(notion, id, false);
-      return res.status(200).json({ ok: true });
+      const { path } = splitVideo(readable({ title: row.title, description: row.description, types: row.types }).description);
+      let videoLeft = false;
+      if (path) await deleteVideo(path).catch((err) => { console.error(err); videoLeft = true; });
+      return res.status(200).json({ ok: true, videoLeft });
     }
 
     if (Buffer.isBuffer(req.body)) {
@@ -95,6 +103,11 @@ export default async function handler(req, res) {
     }
 
     const body = typeof req.body === "object" && req.body ? req.body : {};
+    if (body.startVideo) {
+      if (!hasVideoStore()) return res.status(500).json({ error: "Videos aren't set up yet: connect a private Blob store in Vercel, then redeploy." });
+      const { type, size } = body.startVideo;
+      return res.status(200).json(await startUpload({ type, size }));
+    }
     const title = String(body.title || "").trim();
     const url = String(body.url || "").trim();
     const description = String(body.description || "").trim();
@@ -105,14 +118,19 @@ export default async function handler(req, res) {
     if (url && !isWebLink(url)) return res.status(400).json({ error: "That link doesn't look right." });
     if (title.length > LIMITS.title || url.length > LIMITS.url || description.length > LIMITS.description) return res.status(400).json({ error: "That's too long." });
 
+    const video = String(body.video || "");
+    if (video && (!SECRET_TABS.includes(tab) || !isVideoPath(video))) return res.status(400).json({ error: "That video can't be added here." });
+
     const secret = SECRET_TABS.includes(tab);
     // Never save a readable copy by accident
     if (secret && !hasKey()) return res.status(500).json({ error: `${tab} isn't set up yet: add ARCHIVE_KEY in Vercel, then redeploy.` });
-    const saved = secret ? { title: seal(title), description: seal(description) } : { title, description };
+    if (video && !(await videoExists(video))) return res.status(400).json({ error: "The video didn't arrive. Choose it again." });
+    const saved = secret ? { title: seal(title), description: seal(withVideo(description, video)) } : { title, description };
     const row = await createArchiveRow(notion, { ...saved, url, tab });
-    const card = { ...row, title, description };
+    const [card] = await addVideos([{ ...row, title, description: withVideo(description, video) }]);
     res.status(200).json({ ok: true, card });
   } catch (err) {
+    if (err instanceof VideoError) return res.status(400).json({ error: err.message });
     console.error(err);
     res.status(502).json({ error: "Something went wrong. Please try again." });
   }
@@ -128,6 +146,19 @@ function readable(card) {
   } catch {
     return { ...card, title: "Can't read this note", description: "It needs the ARCHIVE_KEY it was saved with." };
   }
+}
+
+// Takes the video out of each note's description and adds `video`: a link to
+// watch it, or "" when the store can't be reached (the note still shows)
+async function addVideos(cards) {
+  const split = cards.map((c) => (isSecret(c) ? splitVideo(c.description) : { description: c.description, path: "" }));
+  const paths = split.map((s) => s.path).filter(Boolean);
+  if (!paths.length) return cards;
+  const links = await watchLinks(paths).catch((err) => { console.error(err); return []; });
+  return cards.map((c, i) => {
+    const { description, path } = split[i];
+    return path ? { ...c, description, video: links[paths.indexOf(path)] || "" } : c;
+  });
 }
 
 // Notes that are still readable in Notion (from before, or typed there) get

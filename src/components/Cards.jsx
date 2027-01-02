@@ -242,11 +242,31 @@ function LinkRow({ item, bare = false }) {
         <span className="link-title">{displayTitle(item.title) || domainOf(item.url)}</span>
         {item.url && <span className="link-domain">{domainOf(item.url)}</span>}
         {!item.url && item.description && <span className="link-note">{item.description}</span>}
+        {item.video !== undefined && <NoteVideo src={item.video} title={displayTitle(item.title)} />}
       </span>
       {item.url && (
         <span className="link-arrow" aria-hidden="true"><Icon name="arrow-up-right" /></span>
       )}
     </Tag>
+  );
+}
+
+// A note's private video (Le Dot). Only its first frame loads until it's played.
+// Dragging the progress bar must not swipe the row away, so presses stay here.
+function NoteVideo({ src, title }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return <span className="link-note">The video can't load right now. Reload the page to try again.</span>;
+  return (
+    <video
+      className="note-video"
+      src={`${src}#t=0.001`}   // iPhones show a blank box without a start time
+      aria-label={`Video: ${title}`}
+      controls
+      playsInline
+      preload="metadata"
+      onPointerDown={(e) => e.stopPropagation()}
+      onError={() => setFailed(true)}
+    />
   );
 }
 

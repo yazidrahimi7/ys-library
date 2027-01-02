@@ -72,15 +72,45 @@ async function makePreview(file) {
   }
 }
 
-async function send(pin, headers, body) {
+export const MAX_VIDEO_MB = 100;   // same as MAX_VIDEO_MB in lib/videos.js
+export const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm";
+
+// "" when the video can be uploaded, otherwise what's wrong with it
+export function videoProblem(file) {
+  if (!VIDEO_TYPES.split(",").includes(file.type)) return "Please choose an MP4, MOV or WebM video.";
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) return `That video is ${Math.ceil(file.size / 1024 / 1024)} MB. The largest is ${MAX_VIDEO_MB} MB.`;
+  return "";
+}
+
+// Sends a video straight to the private store (see lib/videos.js) and returns
+// its path, to save with the note. onProgress gets 0 to 100.
+export async function uploadVideo(pin, file, onProgress) {
+  const { path, uploadUrl } = await post(pin, { "Content-Type": "application/json" }, JSON.stringify({ startVideo: { type: file.type, size: file.size } }));
+  await new Promise((done, fail) => {
+    const xhr = new XMLHttpRequest();   // fetch can't report upload progress
+    xhr.open("PUT", uploadUrl);
+    xhr.setRequestHeader("Content-Type", file.type);
+    xhr.setRequestHeader("x-vercel-blob-access", "private");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.floor((e.loaded / e.total) * 100));
+    xhr.onload = () => (xhr.status < 300 ? done() : fail(new Error("The video couldn't be uploaded. Please try again.")));
+    xhr.onerror = () => fail(new Error("The upload stopped. Check your connection and try again."));
+    xhr.send(file);
+  });
+  return path;
+}
+
+const send = async (pin, headers, body) => prepareCard((await post(pin, headers, body)).card);
+
+async function post(pin, headers, body) {
   const res = await fetch("/api/archive", { method: "POST", headers: { ...headers, "X-Archive-Pin": pin }, body });
   const reply = await res.json().catch(() => ({}));
   if (res.status === 401) throw new PinError("The PIN has changed. Close this and open the folder again.");
   if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
-  return prepareCard(reply.card);
+  return reply;
 }
 
-// Unticks "Published" in Notion (the row isn't erased)
+// Unticks "Published" in Notion (the row isn't erased, but its video is).
+// → { videoLeft: true } when the video couldn't be erased
 export async function deleteFromArchive(pin, id) {
   const res = await fetch(`/api/archive?id=${encodeURIComponent(id)}`, {
     method: "DELETE",
@@ -88,4 +118,5 @@ export async function deleteFromArchive(pin, id) {
   });
   const reply = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(reply.error || submitErrorFor(res.status));
+  return reply;
 }
