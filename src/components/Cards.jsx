@@ -10,6 +10,7 @@ import Icon from "./Icon.jsx";
 // _archive's swipe list only loads once the folder is opened (it brings
 // its own libraries, which the rest of the site doesn't need)
 const ArchiveList = lazy(() => import("./ArchiveList.jsx"));
+const Av1Video = lazy(() => import("./Av1Video.jsx"));
 
 
 // A heading + optional "View all" link and note
@@ -255,18 +256,21 @@ function LinkRow({ item, bare = false }) {
 // A note's private video (Le Dot). Only its first frame loads until it's played.
 // Dragging the progress bar must not swipe the row away, so presses stay here.
 // If it won't play straight from the store, it's loaded through our own site
-// (api/video.js), which answers phones the way they expect.
+// (api/video.js), which answers phones the way they expect. AV1 videos, which
+// most phones can't play, get our own player instead (Av1Video.jsx).
 function NoteVideo({ src, backup, title }) {
   const sources = [src, backup].filter(Boolean);
   const [tried, setTried] = useState(0);
   const [problem, setProblem] = useState("");
+  const [av1, setAv1] = useState(false);
   const video = useRef(null);
   const current = sources[tried];
   const onError = async () => {
+    const kind = backup ? await videoKind(backup).catch(() => "") : "";
+    if (kind.startsWith("AV1")) return setAv1(true);
     if (tried < sources.length - 1) return setTried(tried + 1);
     // Does the file arrive? Then it's the format this device can't play.
     const status = backup ? await fetch(backup, { headers: { Range: "bytes=0-1" } }).then((r) => r.status, () => 0) : 0;
-    const kind = status === 206 ? await videoKind(backup).catch(() => "") : "";
     setProblem(status === 206
       ? `This device can't play this kind of video (${kind || "unknown kind"}).`
       : status === 403 ? "This video's link has expired. Reload the page to watch it."
@@ -275,6 +279,7 @@ function NoteVideo({ src, backup, title }) {
   // It can fail before the row is on the page, when onError isn't heard yet
   useEffect(() => { if (video.current?.error) onError(); }, [current]);
   if (!current || problem) return <span className="link-note">{problem || "The video can't load right now. Reload the page to try again."}</span>;
+  if (av1) return <Suspense fallback={<span className="link-note">Loading video…</span>}><Av1Video link={backup} title={title} onProblem={setProblem} /></Suspense>;
   return (
     <video
       key={current}

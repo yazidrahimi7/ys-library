@@ -22,13 +22,16 @@ export class Av1Player {
     this.clock = { at: 0, since: 0 };   // used when there's no sound
   }
 
-  set(change) { Object.assign(this.state, change); this.onChange(this.state); }
+  set(change) { if (this.closed) return; Object.assign(this.state, change); this.onChange(this.state); }
 
   async open(source) {
     try {
       this.input = new Input({ source: source instanceof Blob ? new BlobSource(source) : new UrlSource(source), formats: ALL_FORMATS });
       const track = await this.input.getPrimaryVideoTrack();
       if (track?.codec !== "av1") throw new Error(`This isn't an AV1 video (${track?.codec || "no picture"}).`);
+      // "av01.0.04M.08": the decoder here only knows profile 0 with 8-bit colour
+      const [, profile, , bits] = ((await track.getCodecParameterString()) || "").split(".");
+      if (Number(profile) || (bits && bits !== "08")) throw new Error("This device can't play this kind of video (AV1 with 10-bit colour).");
       this.info = { width: track.displayWidth, height: track.displayHeight, fps: (await track.computePacketStats(100)).averagePacketRate };
       const { matrix, fullRange } = await track.getColorSpace();
       this.painter = new Painter(this.canvas, matrix, fullRange);
@@ -40,11 +43,12 @@ export class Av1Player {
         this.worker.onmessage = ({ data }) => {
           if (data.type === "ready") { this.stats.fast = data.fast; done(); }
           else if (data.type === "error") fail(new Error(data.message));
-          else this.onFrame(data);
+          else if (!this.closed) this.onFrame(data);
         };
       });
       this.set({ ready: true, duration: await this.input.computeDuration() });
       await this.jump(0);
+      if (this.closed) return this.close();   // closed while it was opening
       const tick = () => { this.tick(); this.raf = requestAnimationFrame(tick); };
       tick();
     } catch (err) {
@@ -160,6 +164,7 @@ export class Av1Player {
   }
 
   close() {
+    this.closed = true;
     cancelAnimationFrame(this.raf);
     this.run++;
     this.sound?.pause();
